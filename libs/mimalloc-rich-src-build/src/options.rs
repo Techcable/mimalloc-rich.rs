@@ -53,14 +53,14 @@ macro_rules! builder {
 
 builder!(
     pub struct OptionsBuilder {
-    debug: DebugCondition = DebugCondition::IfRustDebug,
-    debug_full: bool,
-    enable_valgrind: bool,
-    enable_address_sanitizer: bool,
-    override_malloc: bool,
-    secure: bool,
-    visit_abandoned: bool,
-}
+        debug: DebugCondition = DebugCondition::IfRustDebug,
+        debug_full: bool,
+        enable_valgrind: bool,
+        enable_address_sanitizer: bool,
+        override_malloc: bool,
+        secure: bool,
+        visit_abandoned: bool,
+    }
 );
 
 impl OptionsBuilder {
