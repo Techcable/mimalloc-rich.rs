@@ -13,7 +13,8 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 ## Unreleased
 
 ### Changes
-- Bump vendored sources to v3.7.1 and v2.5.4 (mukoxstu)
+- Bump vendored sources to v3.7.2 and v2.5.5 (pqtozqut)
+  - Intermediate source bump to v3.7.1 and v2.5.4 (mukoxstu)
 
 ### Removed
 - Remove unused `unstable-verify-version-git` feature from `mimalloc-rich-src-v{2,3}` (zzzvkooo)
