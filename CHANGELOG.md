@@ -15,6 +15,10 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 ### Changes
 - Bump vendored sources to v3.7.1 and v2.5.4 (mukoxstu)
 
+### Removed
+- Remove unused `unstable-verify-version-git` feature from `mimalloc-rich-src-v{2,3}` (zzzvkooo)
+  - Not a breaking change since it was marked "unstable"
+
 ## v0.1.0-beta.2 - 2026-11-22
 Support heap visiting on all versions.
 

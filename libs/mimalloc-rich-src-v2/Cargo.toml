@@ -21,11 +21,6 @@ exclude = [
     "mimalloc-v2/contrib",
 ]
 
-[features]
-# unstable: Use the `git` command line to verify the version of the package
-# This only affects the build script
-unstable-verify-version-git = []
-
 [dev-dependencies]
 # Only used to verify the version in tests.
 # Not a regular dependency, so that changes to the build code
