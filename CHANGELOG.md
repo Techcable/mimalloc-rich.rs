@@ -12,6 +12,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+## v0.1.0-beta.3 - 2026-12-05
+Add support for mimalloc v1
+
 ### Added
 - Add support for mimalloc v1 (wsxxnmkk)
   - Add vendored source v1.15.5
@@ -23,6 +26,14 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 ### Removed
 - Remove unused `unstable-verify-version-git` feature from `mimalloc-rich-src-v{2,3}` (zzzvkooo)
   - Not a breaking change since it was marked "unstable"
+
+### Associated Versions
+- `mimalloc@3.7.2`
+- `mimalloc@2.5.5`
+- `mimalloc@1.15.5`
+- `mimalloc-rich-src-v3@1.7.200`
+- `mimalloc-rich-src-v2@1.5.500`
+- `mimalloc-rich-src-v1@1.15.500`
 
 ## v0.1.0-beta.2 - 2026-11-22
 Support heap visiting on all versions.
