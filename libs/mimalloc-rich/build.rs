@@ -12,7 +12,6 @@ pub fn main() {
     }
 
     // add mimalloc1, mimalloc2, mimalloc3 version configs
-    // Note that mimalloc1 is not currently supported
     for x in 1..=3 {
         println!("cargo::rustc-check-cfg=cfg(mimalloc{x})");
     }
@@ -20,7 +19,7 @@ pub fn main() {
         let major_version = std::env::var("DEP_MIMALLOC_MIMALLOC_MAJOR_VERSION")
             .expect("Missing version metadata from mimalloc-rich-sys");
         assert!(
-            matches!(major_version.as_str(), "2" | "3"),
+            matches!(major_version.as_str(), "1" | "2" | "3"),
             "Unsupported mimalloc major version: {major_version:?}"
         );
         println!("cargo::rustc-cfg=mimalloc{major_version}");

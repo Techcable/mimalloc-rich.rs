@@ -18,6 +18,7 @@ links = "mimalloc"
 [package.metadata.cargo-shear]
 ignored = [
     # cargo-shear cannot see these usages as they are hidden behind version_info! macro
+    "mimalloc-rich-src-v1",
     "mimalloc-rich-src-v2",
     "mimalloc-rich-src-v3",
 ]
@@ -30,6 +31,8 @@ debug = []
 debug-full = []
 # Enable debug mode whenever cfg(debug_assertions) is enabled
 debug-if-debug = []
+# Force use of mimalloc v1
+force-mimalloc-v1 = ["dep:mimalloc-rich-src-v1"]
 # Force use of mimalloc v2
 force-mimalloc-v2 = ["dep:mimalloc-rich-src-v2"]
 # Force use of mimalloc v3
@@ -66,6 +69,7 @@ cfg-if = "1"
 # vendored code & common build logic
 
 mimalloc-rich-src-build.workspace = true
+mimalloc-rich-src-v1 = { workspace = true, optional = true }
 mimalloc-rich-src-v2 = { workspace = true, optional = true }
 mimalloc-rich-src-v3 = { workspace = true, optional = true }
 

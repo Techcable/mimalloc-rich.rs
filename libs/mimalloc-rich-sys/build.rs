@@ -83,6 +83,7 @@ pub fn main() -> anyhow::Result<()> {
 
 #[derive(Copy, Clone, Debug, Default)]
 enum Version {
+    V1 = 1,
     V2 = 2,
     #[default]
     V3 = 3,
@@ -146,6 +147,10 @@ macro_rules! version_info {
     }
 }
 version_info! {
+    V1 => {
+        vendored_required_feature => "force-mimalloc-v1",
+        vendored_crate => mimalloc_rich_src_v1,
+    },
     V2 => {
         vendored_required_feature => "force-mimalloc-v2",
         vendored_crate => mimalloc_rich_src_v2,

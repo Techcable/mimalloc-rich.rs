@@ -12,6 +12,10 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Added
+- Add support for mimalloc v1 (wsxxnmkk)
+  - Add vendored source v1.15.5
+
 ### Changes
 - Bump vendored sources to v3.7.2 and v2.5.5 (pqtozqut)
   - Intermediate source bump to v3.7.1 and v2.5.4 (mukoxstu)

@@ -68,7 +68,10 @@ def cargo_reedme(ctx, check=False):
 
 @task
 def clippy(ctx):
-    for features in ["", *(f"mimalloc-rich-sys/force-mimalloc-v{x}" for x in [2, 3])]:
+    for features in [
+        "",
+        *(f"mimalloc-rich-sys/force-mimalloc-v{x}" for x in [1, 2, 3]),
+    ]:
         ctx.run(
             f"cargo clippy --workspace --all-targets --features={features}", pty=True
         )

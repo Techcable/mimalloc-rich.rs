@@ -1,0 +1,31 @@
+[package]
+name = "mimalloc-rich-src-v1"
+# matches the mimalloc version, but with patch version x100
+# The major version will increase if we change this rust crate in a backwards-incompatible manner.
+# This patch version gives us room to make up to 100 patch releases of our own
+# per upstream mimalloc patch release
+version = "1.15.500"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Vendored source code for mimalloc v1"
+readme.workspace = true
+repository.workspace = true
+license.workspace = true
+keywords.workspace = true
+categories = ["api-bindings", "development-tools::build-utils"]
+# See src-v3 for why we make these particular choices
+exclude = [
+    "mimalloc-v1/doc",
+    "mimalloc-v1/docs",
+    "mimalloc-v1/contrib",
+]
+
+[dev-dependencies]
+# Only used to verify the version in tests.
+# Not a regular dependency, so that changes to the build code
+# are never a breaking change for this crate.
+mimalloc-rich-src-build.workspace = true
+
+[lints]
+workspace = true
