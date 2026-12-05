@@ -15,12 +15,14 @@ categories.workspace = true
 features = ["nightly-doc"]
 
 [features]
-default = ["allocator-api2-all", "debug-if-debug", "vendored"]
+default = ["allocator-api2-all", "debug-if-debug", "vendored-fallback"]
 # Enable all supported version of allocator-api2
 allocator-api2-all = ["allocator-api2-02", "allocator-api2-03", "allocator-api2-04"]
 # Enable debug mode unconditionally
 debug = ["mimalloc-rich-sys/debug"]
 # Enable debug mode whenever cfg(debug_assertions) is enabled
+#
+# May be ignored if linking against a system library (as opposed to a vendored one)
 debug-if-debug = ["mimalloc-rich-sys/debug-if-debug"]
 # Declare MiMalloc as the #[global_allocator]
 #
@@ -33,10 +35,13 @@ discouraged-declare-global-allocator = []
 nightly = []
 # Use nightly documentation features
 nightly-doc = []
-# Statically link against a vendored mimalloc
-#
-# This is currently required by mimalloc-sys-rich
+# Always use static linking, even when a system library is found
+static = ["mimalloc-rich-sys/static"]
+# Unconditionally link against a vendored mimalloc
 vendored = ["mimalloc-rich-sys/vendored"]
+# Fallback to vendored sources if a system library is not found
+# or a requested option is not supported
+vendored-fallback = ["mimalloc-rich-sys/vendored-fallback"]
 
 [[test]]
 name = "hashbrown"

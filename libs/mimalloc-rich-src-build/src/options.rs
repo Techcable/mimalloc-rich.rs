@@ -1,3 +1,7 @@
+use std::fmt::{Display, Formatter};
+
+use itertools::Itertools;
+
 use crate::context::CompilationContext;
 
 /// Indicates under what condition debugging should be enabled.
@@ -14,6 +18,13 @@ impl DebugCondition {
             DebugCondition::Always => true,
             DebugCondition::IfRustDebug => ctx.is_rust_debug(),
             DebugCondition::Never => false,
+        }
+    }
+    fn desc(&self) -> &'static str {
+        match self {
+            DebugCondition::Always => "always",
+            DebugCondition::IfRustDebug => "if-rust-debug",
+            DebugCondition::Never => "never",
         }
     }
 }
@@ -34,6 +45,7 @@ macro_rules! builder {
             }
         }
         impl $name {
+            /// Create the default options.
             pub fn new() -> Self {
                 macro_rules! maybe_def {
                     () => (Default::default());
@@ -43,12 +55,96 @@ macro_rules! builder {
                     $($field: maybe_def!($($def)?),)*
                 }
             }
+            /// If it returns an error, then some of the options require building from source.
+            ///
+            /// This is never an error for the default options returned by [`Self::new`].
+            pub fn check_requires_source_build(&self) -> Result<(), OptionsRequireSourceBuildError> {
+                let mut descs = Vec::new();
+                $(if OptionBuilderField::requires_source_build(&self.$field) {
+                    descs.push(OptionBuilderField::desc_option(&self.$field, stringify!($field)));
+                })*
+                if descs.is_empty() {
+                    Ok(())
+                } else {
+                    Err(OptionsRequireSourceBuildError {
+                        needed_option_descriptions: descs
+                    })
+                }
+            }
             $(pub fn $field(&mut self, val: $tp) -> &mut Self {
                 self.$field = val;
                 self
             })*
         }
     };
+}
+trait OptionBuilderField {
+    fn requires_source_build(&self) -> bool;
+    fn desc_option(&self, name: &str) -> String;
+}
+impl OptionBuilderField for bool {
+    fn requires_source_build(&self) -> bool {
+        *self
+    }
+    fn desc_option(&self, name: &str) -> String {
+        format!("{name}={self}")
+    }
+}
+impl OptionBuilderField for DebugCondition {
+    fn requires_source_build(&self) -> bool {
+        match self {
+            DebugCondition::Always => true,
+            DebugCondition::IfRustDebug => {
+                // If we end up building against the system library,
+                // this option is intentionally ignored
+                false
+            }
+            DebugCondition::Never => false,
+        }
+    }
+    fn desc_option(&self, name: &str) -> String {
+        format!("{name}={}", self.desc())
+    }
+}
+
+/// Result of [`OptionsBuilder::check_requires_source_build`] if the library needs to be built from source.
+#[derive(Debug)]
+pub struct OptionsRequireSourceBuildError {
+    needed_option_descriptions: Vec<String>,
+}
+impl Display for OptionsRequireSourceBuildError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "Configured options require building from source: {}",
+            self.describe_options()
+        )?;
+        Ok(())
+    }
+}
+impl std::error::Error for OptionsRequireSourceBuildError {}
+impl OptionsRequireSourceBuildError {
+    /// Describe the problematic options in a format matching [`Display`],
+    /// without including the start of the error message.
+    pub fn describe_options(&self) -> impl Display + '_ {
+        struct DescribeOptions<'a> {
+            descriptions: &'a [String],
+        }
+        impl Display for DescribeOptions<'_> {
+            fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+                const LIMIT: usize = 3;
+                let limited = self.descriptions.len().min(LIMIT);
+                write!(f, "{}", self.descriptions[..limited].iter().format(", "))?;
+                if self.descriptions.len() > LIMIT {
+                    f.write_str(", ...")?;
+                }
+                Ok(())
+            }
+        }
+        DescribeOptions {
+            descriptions: &self.needed_option_descriptions,
+        }
+    }
 }
 
 builder!(

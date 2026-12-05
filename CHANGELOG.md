@@ -12,6 +12,10 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Added
+- Add support for building against system library in addition to building vendored sources (srrywuuk)
+  - System library is detected using the `pkg-config` crate
+
 ## v0.1.0-beta.3 - 2026-12-05
 Add support for mimalloc v1
 

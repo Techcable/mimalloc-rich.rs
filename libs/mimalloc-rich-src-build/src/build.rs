@@ -15,6 +15,11 @@ impl BuiltVersion {
     pub fn major_version(&self) -> u64 {
         self.0.major
     }
+
+    #[inline]
+    pub fn as_semver(&self) -> &semver::Version {
+        &self.0
+    }
 }
 impl Display for BuiltVersion {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {

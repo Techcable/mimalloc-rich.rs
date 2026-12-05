@@ -24,19 +24,21 @@ ignored = [
 ]
 
 [features]
-default = ["debug-if-debug", "vendored"]
+default = ["debug-if-debug", "vendored-fallback"]
 # Enable debug mode unconditionally
 debug = []
 # When debug mode is enabled, perform even more checks
 debug-full = []
 # Enable debug mode whenever cfg(debug_assertions) is enabled
+#
+# May be ignored if linking against a system library (as opposed to a vendored one)
 debug-if-debug = []
 # Force use of mimalloc v1
-force-mimalloc-v1 = ["dep:mimalloc-rich-src-v1"]
+force-mimalloc-v1 = ["dep:mimalloc-rich-src-v1", "vendored-fallback"]
 # Force use of mimalloc v2
-force-mimalloc-v2 = ["dep:mimalloc-rich-src-v2"]
+force-mimalloc-v2 = ["dep:mimalloc-rich-src-v2", "vendored-fallback"]
 # Force use of mimalloc v3
-force-mimalloc-v3 = []
+force-mimalloc-v3 = ["vendored-fallback"]
 # Override the C-library malloc function (off by default)
 #
 # For compatibility reasons, it is usually best to leave this off.
@@ -47,6 +49,8 @@ override-libc-malloc = []
 sanitize-address = []
 # Secure mode
 secure = []
+# Always use static linking, even when a system library is found
+static = []
 # Enable the `mi_visit_abandoned` flag at compile time.
 #
 # This does nothing on mimalloc v3.
@@ -54,10 +58,11 @@ unstable-enable-visit-abandoned = []
 # Enable support for valgrind, enabled by default if 'debug' is enabled.
 # Does nothing when valgrind is not being used
 valgrind = []
-# Statically link against vendored mimalloc (default version)
-#
-# Currently, this is the only supported linking option
-vendored = ["dep:mimalloc-rich-src-v3"]
+# Always link against a vendored mimalloc
+vendored = ["static", "vendored-fallback"]
+# Fallback to vendored sources if a system library is not found
+# or a requested option is not supported
+vendored-fallback = ["dep:mimalloc-rich-src-v3"]
 
 [build-dependencies]
 anyhow = "1"
@@ -65,6 +70,8 @@ anyhow = "1"
 # use the ctest crate to ensure they match.
 bindgen.workspace = true
 cfg-if = "1"
+pkg-config.workspace = true
+semver = "1"
 
 # vendored code & common build logic
 
