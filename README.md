@@ -8,20 +8,23 @@
 
 cargo-reedme: info-end -->
 
-Experimental bindings to the [mimalloc] allocator.
+High-level bindings to the [mimalloc] allocator.
 
-In most cases, you should be using the excellent [`mimalloc` crate] instead.
+This crate supports mimalloc v1, v2, and v3.
+In most cases, you should be using mimalloc v3 (the default).
 
-This crate offers some additional low-level features that are important for certain use cases.
-In particular, it provides functionality needed for implementing tracing garbage collectors.
+The crate includes raw bindings under the [`sys` module](https://docs.rs/mimalloc_rich_sys/latest/mimalloc_rich_sys/),
+which are dependent on the specific mimalloc version.
 
-See the [official docs](https://microsoft.github.io/mimalloc/) for more details.
+### Advanced Features
+This crate offers a number of low-level features that are important for certain use cases.
+These APIs are what makes this crate “rich.”
 
-This includes raw bindings under the [`sys` module](https://docs.rs/mimalloc_rich_sys/latest/mimalloc_rich_sys/),
-as well as higher-level bindings added as needed.
+Almost all of this functionality is version specific, requiring a specific `force-mimalloc-v*` feature to be enabled.
+Libraries built against this crate should prefer to use `force-mimalloc-v3` in almost all cases.
+A future version of this crate will likely drop support for using advanced APIs with mimalloc v1/v2.
 
 [mimalloc]: https://github.com/microsoft/mimalloc
-[`mimalloc` crate]: https://github.com/purpleprotocol/mimalloc_rust
 
 <!-- cargo-reedme: end -->
 
