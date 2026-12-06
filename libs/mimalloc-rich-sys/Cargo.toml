@@ -51,6 +51,10 @@ sanitize-address = []
 secure = []
 # Always use static linking, even when a system library is found
 static = []
+# Permit linking against the system library
+#
+# Ignored if 'vendored' is set
+system = []
 # Enable the `mi_visit_abandoned` flag at compile time.
 #
 # This does nothing on mimalloc v3.
@@ -60,8 +64,8 @@ unstable-enable-visit-abandoned = []
 valgrind = []
 # Always link against a vendored mimalloc
 vendored = ["static", "vendored-fallback"]
-# Fallback to vendored sources if a system library is not found
-# or a requested option is not supported
+# Fallback to vendored sources if a system library is not found,
+# a requested option is not supported, or the 'system' flag is not enabled
 vendored-fallback = ["dep:mimalloc-rich-src-v3"]
 
 [build-dependencies]

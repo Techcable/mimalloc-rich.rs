@@ -16,6 +16,7 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 - Add `force-mimalloc-v*` feature flags to `mimalloc-rich` (yrztnkxr)
 - Add support for building against system library in addition to building vendored sources (srrywuuk)
   - System library is detected using the `pkg-config` crate
+  - To avoid compatibility problems, linking with the system library requires enabling the "system" feature (kozwwkro)
 
 ### Changed
 - Do not expose any version-specific features unless the corresponding `force-mimalloc-v*` feature-flag is enabled (tovxywrv)

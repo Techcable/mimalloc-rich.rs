@@ -48,6 +48,9 @@ pub fn main() -> anyhow::Result<()> {
             builder.check_requires_source_build(),
         )
     };
+    if !has_feature("vendored-fallback") && !has_feature("system") {
+        bail!("Must have either `system` feature or `vendored-fallback` feature enabled");
+    }
 
     let should_build_vendored_source = match options_require_source_build {
         Err(requires_source) if !has_feature("vendored-fallback") => {
@@ -63,7 +66,7 @@ pub fn main() -> anyhow::Result<()> {
             );
             true
         }
-        Ok(()) => has_feature("vendored"),
+        Ok(()) => has_feature("vendored") || !has_feature("system"),
     };
     let library = build(&BuildOptions {
         options: &options,

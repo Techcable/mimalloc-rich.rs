@@ -37,10 +37,14 @@ nightly = []
 nightly-doc = []
 # Always use static linking, even when a system library is found
 static = ["mimalloc-rich-sys/static"]
+# Permit linking against the system library
+#
+# Ignored if `vendored` feature is set
+system = ["mimalloc-rich-sys/system"]
 # Unconditionally link against a vendored mimalloc
 vendored = ["mimalloc-rich-sys/vendored"]
-# Fallback to vendored sources if a system library is not found
-# or a requested option is not supported
+# Permit fallback to vendored sources if a system library is not found,
+# a requested option is not supported, or the "system" feature is not enabled
 vendored-fallback = ["mimalloc-rich-sys/vendored-fallback"]
 
 # Force use of a specific major version of mimalloc.
