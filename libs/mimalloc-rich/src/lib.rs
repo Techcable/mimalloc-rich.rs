@@ -203,7 +203,7 @@ pub unsafe fn mi_rezalloc_aligned(ptr: *mut c_void, layout: Layout) -> Result<No
 /// Free the specified pointer, calling [`sys::mi_free`].
 ///
 /// Does nothing if the pointer is NULL.
-/// This can be used to free memory from any [heap](heap::MiLocalHeap).
+/// This can be used to free memory from any heap (`MiHeap`).
 ///
 /// ## Safety
 /// If non-null, the pointer must have been previously allocated through mimalloc.

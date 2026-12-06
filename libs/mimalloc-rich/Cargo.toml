@@ -12,7 +12,7 @@ keywords.workspace = true
 categories.workspace = true
 
 [package.metadata.docs.rs]
-features = ["nightly-doc"]
+features = ["nightly-doc", "vendored", "force-mimalloc-v3"]
 
 [features]
 default = ["allocator-api2-all", "debug-if-debug", "vendored-fallback"]

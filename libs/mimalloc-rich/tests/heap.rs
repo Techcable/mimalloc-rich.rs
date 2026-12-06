@@ -3,14 +3,11 @@
 //! Tests for [`MiLocalHeap`] ownership only run on mimalloc v1/v2,
 //! and tests for [`MiSyncHeap`] only run on mimalloc v3.
 
-#![cfg_attr(
-    not(any(
-        feature = "force-mimalloc-v1",
-        feature = "force-mimalloc-v2",
-        feature = "force-mimalloc-v3"
-    )),
-    expect(dead_code, reason = "heap API disabled")
-)]
+#![cfg(any(
+    feature = "force-mimalloc-v1",
+    feature = "force-mimalloc-v2",
+    feature = "force-mimalloc-v3"
+))]
 
 use core::alloc::Layout;
 use core::ffi::c_void;
