@@ -22,6 +22,11 @@ use core::ffi::c_void;
 use core::ptr::NonNull;
 
 pub mod allocator;
+#[cfg(any(
+    feature = "force-mimalloc-v1",
+    feature = "force-mimalloc-v2",
+    feature = "force-mimalloc-v3",
+))]
 pub mod heap;
 pub(crate) mod internal_alloc_api;
 pub mod options;
@@ -226,4 +231,13 @@ pub unsafe fn mi_free(ptr: *mut c_void) {
 pub fn mi_collect(force: bool) {
     // SAFETY: Safe to call
     unsafe { sys::mi_collect(force) }
+}
+
+/// Minor dependencies that are used only with specific feature flags.
+///
+/// Easier to make them unconditional than to configure them out.
+mod _used_deps {
+    extern crate cfg_if;
+    extern crate pastey;
+    extern crate static_assertions;
 }

@@ -22,6 +22,7 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
   - This is important due to the new support for building against a system library.
     At build-time it is possible that system library may not match the version you develop against,
     unexpectedly breaking code when the build script selects the system library.
+- Hide even version-independent portions of the heap API unless one of the `force-mimalloc-v*` flags are enabled (zvkxzzqn)
 
 ## v0.1.0-beta.3 - 2026-12-05
 Add support for mimalloc v1
