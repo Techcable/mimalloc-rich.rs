@@ -42,11 +42,68 @@ mod theap {
         }
     }
 
-    // sadly no way to efficiently emulate these functions on mimalloc3 until PR mimalloc#1477 is released
-    // As a workaround, we carry along the owning mi_heap_t* and use that.
-    // This means we unconditionally use the mi_heap_...  functions
-    // This also requires additional hacks in the common_code! macro
-    pub use crate::sys::{mi_heap_realloc_aligned, mi_heap_rezalloc_aligned};
+    cfg_if::cfg_if! {
+        if #[cfg(any(mimalloc1, mimalloc2))] {
+            pub use crate::sys::{
+                mi_heap_realloc_aligned as mi_theap_realloc_aligned,
+                mi_heap_rezalloc_aligned as mi_theap_rezalloc_aligned,
+            };
+            /// All heaps are thread-local,
+            /// so an "owning heap" is not a meaningful concept.
+            ///
+            /// In this case, there is no need for PR#1477 in the first place
+            #[derive(Copy, Clone)]
+            pub struct MaybeOwningHeap;
+            /// We just use the regular heap pointer for `theap_rezalloc_aligned`
+            pub type RezallocAlignedHeapPtr = *mut sys::mi_heap_t;
+        } else if #[cfg(all(mimalloc3, mimalloc_has_pr1477))] {
+            pub use crate::sys::{
+                mi_theap_realloc_aligned,
+                mi_theap_rezalloc_aligned,
+            };
+            /// This version of mimalloc has accepted PR mimalloc#1477.
+            ///
+            /// This means `theap_rezalloc_aligned` is available and we don't need
+            /// to carry along an extra owning heap.
+            #[derive(Copy, Clone)]
+            pub struct MaybeOwningHeap;
+            impl MaybeOwningHeap {
+                #[inline]
+                pub fn from_ptr(_ptr: core::ptr::NonNull<sys::mi_heap_t>) -> Self {
+                    MaybeOwningHeap
+                }
+            }
+            /// Use a regular theap pointer for `theap_rezalloc_aligned`
+            pub type RezallocAlignedHeapPtr = *mut sys::mi_theap_t;
+        } else if #[cfg(all(mimalloc3, not(mimalloc_has_pr1477)))] {
+            /// This version of mimalloc has accepted PR mimalloc#1477,
+            /// meaning there is no  `theap_rezalloc_aligned` method.
+            ///
+            /// As a workaround, we carry along the owning heap of every theap
+            #[derive(Copy, Clone)]
+            pub struct MaybeOwningHeap(core::ptr::NonNull<sys::mi_heap_t>);
+            impl MaybeOwningHeap {
+                #[inline]
+                pub fn from_ptr(ptr: core::ptr::NonNull<sys::mi_heap_t>) -> Self {
+                    MaybeOwningHeap(ptr)
+                }
+                #[inline]
+                pub fn as_ptr(self) -> *mut sys::mi_heap_t {
+                    self.0.as_ptr()
+                }
+            }
+            /// Need to pass the owning heap instead of the theap
+            /// as we are emulating the missing functions.
+            pub type RezallocAlignedHeapPtr = *mut sys::mi_heap_t;
+            /// Emulate `mi_theap_realloc_aligned` with `mi_heap_realloc_aligned`
+            pub use crate::sys::{
+                mi_heap_realloc_aligned as mi_theap_realloc_aligned,
+                mi_heap_rezalloc_aligned as mi_theap_rezalloc_aligned,
+            };
+        } else {
+            compile_error!("Unknown version");
+        }
+    }
 }
 
 /// The native type of thread-local heaps.
@@ -68,9 +125,12 @@ pub type mi_theap_t = self::theap::mi_theap_t;
 pub struct MiLocalHeap<'a> {
     marker: PhantomData<&'a ()>,
     ptr: NonNull<mi_theap_t>,
-    /// Workaround until mimalloc#1477 is released.
-    #[cfg(mimalloc3)]
-    owning_heap: NonNull<sys::mi_heap_t>,
+    /// Workaround for versions of mimalloc v3 without mimalloc#1477.
+    ///
+    /// On mimalloc versions before 3.0 or since 3.7, it is `()`.
+    /// Otherwise, it is a `sys::mi_heap_t` pointer.
+    #[allow(unused)]
+    owning_heap: theap::MaybeOwningHeap,
 }
 /// On mimalloc v3 this is a borrowed reference,
 /// meaning it can be freely and cheaply duplicated.
@@ -96,7 +156,7 @@ impl MiLocalHeap<'_> {
         MiLocalHeap {
             marker: PhantomData,
             ptr: theap,
-            owning_heap: heap,
+            owning_heap: theap::MaybeOwningHeap::from_ptr(heap),
         }
     }
 
@@ -106,15 +166,19 @@ impl MiLocalHeap<'_> {
         todo!()
     }
 
-    /// Workaround for PR mimalloc#1477 is released
+    /// Get the pointer passed to `mi_theap_rezalloc_aligned`.
+    ///
+    /// Needed to workaround absence of mimalloc#1477 on old versions.
     #[inline]
-    fn as_heap_ptr(&self) -> *mut sys::mi_heap_t {
+    fn as_rezalloc_aligned_ptr(&self) -> theap::RezallocAlignedHeapPtr {
         cfg_if::cfg_if! {
             if #[cfg(any(mimalloc1, mimalloc2))] {
                 use crate::heap::MiHeap;
                 // in v1 & v2, heap = theap
                 self.as_ptr()
-            } else if #[cfg(mimalloc3)] {
+            } else if #[cfg(all(mimalloc3, mimalloc_has_pr1477))] {
+                self.ptr.as_ptr()
+            } else if #[cfg(all(mimalloc3, not(mimalloc_has_pr1477)))] {
                 self.owning_heap.as_ptr()
             } else {
                 compile_error!("unknown version")
@@ -145,6 +209,7 @@ impl MiLocalHeap<'static> {
             marker: PhantomData,
             // SAFETY: Caller guarantees pointer is valid and not null
             ptr: unsafe { NonNull::new_unchecked(theap) },
+            owning_heap: theap::MaybeOwningHeap,
         }
     }
 
@@ -171,9 +236,7 @@ super::common::common_code!(impl MiLocalHeap<'_> {
     type Owned = MiLocalHeap<'static>;
     ffi_mod = theap;
     ffi_prefix = mi_theap;
-    realloc_aligned_ptr_method = as_heap_ptr;
-    // use heap functions not theap functions until PR mimalloc#1477 is released
-    realloc_aligned_ffi_prefix = mi_heap;
+    realloc_aligned_ptr_method = as_rezalloc_aligned_ptr;
     owned_meta = {
         #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
         #[cfg_attr(feature = "nightly-doc", doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))))]

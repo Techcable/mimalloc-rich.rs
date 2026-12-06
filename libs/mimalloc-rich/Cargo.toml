@@ -78,7 +78,9 @@ allocator-api2-04 = { package = "allocator-api2", version = "0.4", default-featu
 hashbrown = "0.17"
 
 [build-dependencies]
+anyhow = "1"
 rustversion = "1"
+semver = "1"
 
 [lints]
 workspace = true

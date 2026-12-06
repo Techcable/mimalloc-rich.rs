@@ -12,6 +12,15 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Changed
+- Use native `mi_theap_realloc_aligned` on mimalloc v3.7.0 or newer (tpuslvmz)
+  - This function and its `rezalloc` counterpart was added in mimalloc v3.7.0 (PR [mimalloc#1477])
+  - On older versions, we had to workaround these missing functions by storing the owning heap.
+    This meant that `MiLocalHeap` needed to store two pointers instead of one.
+  - mimalloc v1 and v2 are unaffected as they only ever have thread-local heaps
+
+[mimalloc#1477]: https://github.com/microsoft/mimalloc/pull/1477
+
 ## v0.1.0 - 2026-12-05
 Hide advanced functionality behind version-specific feature flags.
 

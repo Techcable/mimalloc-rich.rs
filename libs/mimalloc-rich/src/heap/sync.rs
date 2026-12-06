@@ -81,6 +81,5 @@ super::common::common_code!(impl MiSyncHeap {
     ffi_mod = sys;
     ffi_prefix = mi_heap;
     realloc_aligned_ptr_method = as_ptr;
-    realloc_aligned_ffi_prefix = mi_heap;
     owned_meta = {};
 });

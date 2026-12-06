@@ -1,6 +1,8 @@
 #![expect(missing_docs, reason = "fine for build scripts")]
 
-pub fn main() {
+use anyhow::{Context, ensure};
+
+pub fn main() -> anyhow::Result<()> {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rustc-check-cfg=cfg(has_hint_cold_path)");
     println!("cargo::rustc-check-cfg=cfg(has_allocator_api)");
@@ -11,17 +13,38 @@ pub fn main() {
         println!("cargo::rustc-cfg=has_allocator_api");
     }
 
+    let mimalloc_version = env_var("DEP_MIMALLOC_MIMALLOC_VERSION")?;
+    let mimalloc_version = mimalloc_version
+        .parse::<semver::Version>()
+        .with_context(|| format!("Failed to parse version {mimalloc_version:?}"))?;
+
     // add mimalloc1, mimalloc2, mimalloc3 version configs
     for x in 1..=3 {
         println!("cargo::rustc-check-cfg=cfg(mimalloc{x})");
     }
     {
-        let major_version = std::env::var("DEP_MIMALLOC_MIMALLOC_MAJOR_VERSION")
-            .expect("Missing version metadata from mimalloc-rich-sys");
-        assert!(
-            matches!(major_version.as_str(), "1" | "2" | "3"),
-            "Unsupported mimalloc major version: {major_version:?}"
+        let major_version = mimalloc_version.major;
+        assert_eq!(
+            env_var("DEP_MIMALLOC_MIMALLOC_MAJOR_VERSION")?,
+            major_version.to_string(),
+            "Mismatched major version for {mimalloc_version}"
+        );
+        ensure!(
+            matches!(major_version, 1..=3),
+            "Unsupported mimalloc major version: v{major_version}",
         );
         println!("cargo::rustc-cfg=mimalloc{major_version}");
     }
+
+    println!("cargo::rustc-check-cfg=cfg(mimalloc_has_pr1477)");
+    if mimalloc_version.major >= 3 && mimalloc_version.minor >= 7 {
+        println!("cargo::rustc-cfg=mimalloc_has_pr1477");
+    }
+
+    Ok(())
+}
+
+#[track_caller]
+fn env_var(var_name: &str) -> anyhow::Result<String> {
+    std::env::var(var_name).with_context(|| format!("Failed to read environment variable {var_name}"))
 }
