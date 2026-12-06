@@ -7,3 +7,4 @@ extend-exclude = [
 
 [default.extend-identifiers]
 miamlloc = "mimalloc"
+mialloc = "mimalloc"

@@ -3,7 +3,7 @@ resolver = "3"
 members = ["libs/*"]
 
 [workspace.package]
-version = "0.1.0-beta.3"
+version = "0.1.0"
 authors = ["Techcable <Techcable@techcable.net>"]
 edition = "2024"
 # 1.81 - core::error::Error, #[expect(.., reason = "...")]
@@ -30,11 +30,11 @@ itertools = "0.15"
 
 # workspace/path dependencies
 
-mimalloc-rich-src-build = { path = "libs/mimalloc-rich-src-build", version = "0.1.0-beta.3" }
+mimalloc-rich-src-build = { path = "libs/mimalloc-rich-src-build", version = "0.1.0" }
 mimalloc-rich-src-v1 = { path = "libs/mimalloc-rich-src-v1", version = "1" }
 mimalloc-rich-src-v2 = { path = "libs/mimalloc-rich-src-v2", version = "1" }
 mimalloc-rich-src-v3 = { path = "libs/mimalloc-rich-src-v3", version = "1" }
-mimalloc-rich-sys = { path = "libs/mimalloc-rich-sys", version = "0.1.0-beta.3" }
+mimalloc-rich-sys = { path = "libs/mimalloc-rich-sys", version = "0.1.0" }
 
 [workspace.lints.clippy]
 ## groups ##

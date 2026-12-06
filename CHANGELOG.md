@@ -12,6 +12,16 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+## v0.1.0 - 2026-12-05
+Hide advanced functionality behind version-specific feature flags.
+
+Almost all advanced functionality (including the entire heap API) is conservatively considered version specific.
+Accessing it requires enabling the `force-mimalloc-v*` flags that have been added to `mimalloc-rich`.
+
+The `mimalloc-rich-sys` crate now supports building against the system library as well as vendored source.
+Using the system library requires the "system" feature to be enabled
+as it can cause unexpected behavior (like overriding `malloc` without the `override-libc-malloc` flag enabled).
+
 ### Added
 - Add `force-mimalloc-v*` feature flags to `mimalloc-rich` (yrztnkxr)
 - Add support for building against system library in addition to building vendored sources (srrywuuk)
