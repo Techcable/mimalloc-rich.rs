@@ -16,6 +16,8 @@ use mimalloc_rich_src_build::options::{DebugCondition, Options, OptionsBuilder};
 pub fn main() -> anyhow::Result<()> {
     // we explicitly declare our dependencies
     println!("cargo::rerun-if-changed=build.rs");
+    // set whenever vendored sources are built, even when only as a fallback
+    println!("cargo::rustc-check-cfg=cfg(mimalloc_vendored)");
 
     //
     // build project
@@ -227,6 +229,7 @@ fn finish_build(library: &MimallocLibrary) -> anyhow::Result<()> {
         MimallocLibrary::BuiltVendored(vendored) => {
             println!("cargo::rustc-link-search=native={}", vendored.library_dir.display());
             println!("cargo::rustc-link-lib=static={}", vendored.library_name);
+            println!("cargo::rustc-cfg=mimalloc_vendored");
             println!(
                 "cargo::rustc-env=MIMALLOC_VENDORED_VERSION={}",
                 vendored.mimalloc_version

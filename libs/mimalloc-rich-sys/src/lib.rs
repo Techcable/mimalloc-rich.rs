@@ -50,7 +50,7 @@ mod test {
     use alloc::string::ToString;
 
     #[test]
-    #[cfg_attr(not(feature = "vendored"), ignore = "no vendored version")]
+    #[cfg_attr(not(mimalloc_vendored), ignore = "not built from vendored sources")]
     fn vendored_version_matches() {
         #[allow(clippy::option_env_unwrap)]
         let vendored_version = option_env!("MIMALLOC_VENDORED_VERSION").expect("Should be specified when vendored");
