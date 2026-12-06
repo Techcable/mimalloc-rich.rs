@@ -6,7 +6,10 @@ use core::ops::ControlFlow;
 use crate::heap::{HeapVisitorFunc, MiHeapAllocError, MiLocalHeap};
 use crate::subproc::MiSubprocId;
 
-#[cfg_attr(feature = "nightly-doc", doc(cfg(any(mimalloc1, mimalloc2))))]
+#[cfg_attr(
+    feature = "nightly-doc",
+    doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2")))
+)]
 impl MiLocalHeap<'static> {
     /// Create a builder to allocate a heap with custom options.
     ///
@@ -52,7 +55,10 @@ impl MiLocalHeap<'static> {
 /// Since this is v1/v2, and there are no first-class heaps,
 /// the other safety requirements of [`MiLocalHeap::visit_blocks`] aren't applicable,
 #[inline]
-#[cfg_attr(feature = "nightly-doc", doc(cfg(any(mimalloc1, mimalloc2))))]
+#[cfg_attr(
+    feature = "nightly-doc",
+    doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2")))
+)]
 pub unsafe fn mi_abandoned_visit_blocks<F: HeapVisitorFunc>(
     subproc_id: MiSubprocId,
     heap_tag: Option<HeapTag>,
@@ -90,7 +96,10 @@ pub unsafe fn mi_abandoned_visit_blocks<F: HeapVisitorFunc>(
 ///
 /// TODO: Support custom `arena_id`.
 #[derive(Default)]
-#[cfg_attr(feature = "nightly-doc", doc(cfg(any(mimalloc1, mimalloc2))))]
+#[cfg_attr(
+    feature = "nightly-doc",
+    doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2")))
+)]
 pub struct MiLocalHeapBuilder {
     heap_tag: HeapTag,
     allow_destroy: bool,
@@ -134,6 +143,10 @@ impl MiLocalHeapBuilder {
 /// A tag for a [`MiLocalHeap`],
 /// to avoid mixing objects of different types.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
+#[cfg_attr(
+    feature = "nightly-doc",
+    doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2")))
+)]
 pub struct HeapTag(pub c_int);
 impl HeapTag {
     /// The default heap tag, if none is specified or [`MiLocalHeap::new`] is used.

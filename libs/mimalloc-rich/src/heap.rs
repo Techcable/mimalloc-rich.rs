@@ -2,8 +2,8 @@
 
 mod common;
 pub mod local;
-#[cfg(mimalloc3)]
-#[cfg_attr(feature = "nightly-doc", doc(cfg(mimalloc3)))]
+#[cfg(feature = "force-mimalloc-v3")]
+#[cfg_attr(feature = "nightly-doc", doc(cfg(feature = "force-mimalloc-v3")))]
 pub mod sync;
 
 use core::alloc::Layout;
@@ -14,8 +14,8 @@ use core::ops::ControlFlow;
 use core::ptr::NonNull;
 
 pub use self::local::MiLocalHeap;
-#[cfg(mimalloc3)]
-#[cfg_attr(feature = "nightly-doc", doc(cfg(mimalloc3)))]
+#[cfg(feature = "force-mimalloc-v3")]
+#[cfg_attr(feature = "nightly-doc", doc(cfg(feature = "force-mimalloc-v3")))]
 pub use self::sync::MiSyncHeap;
 use crate::OutOfMemoryError;
 

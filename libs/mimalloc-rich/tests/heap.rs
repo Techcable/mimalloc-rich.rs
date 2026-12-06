@@ -3,6 +3,15 @@
 //! Tests for [`MiLocalHeap`] ownership only run on mimalloc v1/v2,
 //! and tests for [`MiSyncHeap`] only run on mimalloc v3.
 
+#![cfg_attr(
+    not(any(
+        feature = "force-mimalloc-v1",
+        feature = "force-mimalloc-v2",
+        feature = "force-mimalloc-v3"
+    )),
+    expect(dead_code, reason = "heap API disabled")
+)]
+
 use core::alloc::Layout;
 use core::ffi::c_void;
 use core::ops::ControlFlow;
@@ -143,7 +152,7 @@ fn check_visit_blocks<H: MiOwnedHeap>(heap: &H, mut alloc: impl FnMut(usize, u8)
     }
 }
 
-#[cfg(any(mimalloc1, mimalloc2))]
+#[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
 mod local {
     use mimalloc_rich::heap::local::HeapTag;
     use mimalloc_rich::heap::{MiLocalHeap, MiOwnedHeap};
@@ -189,7 +198,7 @@ mod local {
     }
 }
 
-#[cfg(mimalloc3)]
+#[cfg(feature = "force-mimalloc-v3")]
 mod sync {
     use mimalloc_rich::heap::{MiOwnedHeap, MiSyncHeap};
 

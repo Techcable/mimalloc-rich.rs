@@ -106,20 +106,20 @@ declare_simple_flags!(
     /// Eagerly commit segments? (enabled by default).
     ///
     /// See also [`EagerCommitDelay`].
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     EagerCommit as mi_option_eager_commit,
     /// Immediately purge delayed purges on thread termination.
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     AbandonedPagePurge as mi_option_abandoned_page_purge,
     /// Do not use OS memory for allocation (but only programmatically reserved arenas)
     DisallowOsAlloc as mi_option_disallow_os_alloc,
     /// If enabled, do not use OS memory for allocation (but only pre-reserved arenas).
     LimitOsAlloc as mi_option_limit_os_alloc,
     /// Allow to reclaim an abandoned segment on a free (default true)
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     AbandonedReclaimOnFree as mi_option_abandoned_reclaim_on_free,
     /// Extend purge delay on each subsequent delay (default true).
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     PurgeExtendDelay as mi_option_purge_extend_delay,
     /// If true, do not use arena's for allocation (except if using specific arena id's)
     DisallowArenaAlloc as mi_option_disallow_arena_alloc,
@@ -127,7 +127,7 @@ declare_simple_flags!(
     ///
     /// On mimalloc v3, this no longer does anything.
     /// Its last functionality was removed in mimalloc commit c8c65741.
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     AllowVisitAbandoned as mi_option_visit_abandoned,
     /// If set, release all memory on exit.
     ///
@@ -313,7 +313,7 @@ declare_complex_options!(
     },
     /// The first `segments` segments per thread are not eagerly committed,
     /// but per page in the segment on demand.
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     EagerCommitDelay {
         /// Number of segments which should not be eagerly committed.
         pub segments: u32,
@@ -348,7 +348,7 @@ declare_complex_options!(
         },
     },
     /// Maximum percentage of the abandoned segments can be reclaimed per try (default 10%)
-    #[cfg(mimalloc2)] // missing from v1
+    #[cfg(feature = "force-mimalloc-v2")] // missing from v1
     MaxSegmentReclaim {
         /// The percentage of segments to reclaim.
         ///

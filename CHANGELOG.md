@@ -17,6 +17,12 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 - Add support for building against system library in addition to building vendored sources (srrywuuk)
   - System library is detected using the `pkg-config` crate
 
+### Changed
+- Do not expose any version-specific features unless the corresponding `force-mimalloc-v*` feature-flag is enabled (tovxywrv)
+  - This is important due to the new support for building against a system library.
+    At build-time it is possible that system library may not match the version you develop against,
+    unexpectedly breaking code when the build script selects the system library.
+
 ## v0.1.0-beta.3 - 2026-12-05
 Add support for mimalloc v1
 

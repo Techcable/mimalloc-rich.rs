@@ -5,10 +5,10 @@
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 
-#[cfg(any(mimalloc1, mimalloc2))]
+#[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
 mod legacy;
 
-#[cfg(any(mimalloc1, mimalloc2))]
+#[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
 pub use self::legacy::*;
 
 /// Depending on the version, delegates to either `mi_theap_x` or `mi_heap_x`
@@ -78,7 +78,7 @@ pub struct MiLocalHeap<'a> {
 /// The [`Copy`] trait is not implemented for better compatibility with v1/v2,
 /// where the heap is [owned](crate::heap::MiOwnedHeap)
 /// and duplication is not possible.
-#[cfg(mimalloc3)]
+#[cfg(feature = "force-mimalloc-v3")]
 impl Clone for MiLocalHeap<'_> {
     #[inline]
     fn clone(&self) -> Self {
@@ -91,7 +91,7 @@ impl Clone for MiLocalHeap<'_> {
 }
 impl MiLocalHeap<'_> {
     #[inline]
-    #[cfg(mimalloc3)]
+    #[cfg(feature = "force-mimalloc-v3")]
     pub(crate) unsafe fn from_raw_parts(theap: NonNull<mi_theap_t>, heap: NonNull<sys::mi_heap_t>) -> Self {
         MiLocalHeap {
             marker: PhantomData,
@@ -109,15 +109,16 @@ impl MiLocalHeap<'_> {
     /// Workaround for PR mimalloc#1477 is released
     #[inline]
     fn as_heap_ptr(&self) -> *mut sys::mi_heap_t {
-        #[cfg(any(mimalloc1, mimalloc2))]
-        {
-            use crate::heap::MiHeap;
-            // in v1 & v2, heap = theap
-            self.as_ptr()
-        }
-        #[cfg(mimalloc3)]
-        {
-            self.owning_heap.as_ptr()
+        cfg_if::cfg_if! {
+            if #[cfg(any(mimalloc1, mimalloc2))] {
+                use crate::heap::MiHeap;
+                // in v1 & v2, heap = theap
+                self.as_ptr()
+            } else if #[cfg(mimalloc3)] {
+                self.owning_heap.as_ptr()
+            } else {
+                compile_error!("unknown version")
+            }
         }
     }
 }
@@ -134,8 +135,11 @@ impl MiLocalHeap<'static> {
     /// that the caller has ownership of
     /// and the heap must be valid for use on this thread.
     #[inline]
-    #[cfg(any(mimalloc1, mimalloc2))]
-    #[cfg_attr(feature = "nightly-doc", doc(cfg(any(mimalloc1, mimalloc2))))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
+    #[cfg_attr(
+        feature = "nightly-doc",
+        doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2")))
+    )]
     pub unsafe fn from_owned_ptr(theap: *mut mi_theap_t) -> Self {
         MiLocalHeap {
             marker: PhantomData,
@@ -152,7 +156,7 @@ impl MiLocalHeap<'static> {
     /// The pointer must represent a valid heap,
     /// valid for the duration of the closure.
     #[inline]
-    #[cfg(any(mimalloc1, mimalloc2))]
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
     pub unsafe fn with_borrowed_ptr<R>(theap: *mut mi_theap_t, func: impl FnOnce(&MiLocalHeap) -> R) -> R {
         use core::mem::ManuallyDrop;
         // SAFETY: The caller guarantees the validity of the pointer.
@@ -171,8 +175,8 @@ super::common::common_code!(impl MiLocalHeap<'_> {
     // use heap functions not theap functions until PR mimalloc#1477 is released
     realloc_aligned_ffi_prefix = mi_heap;
     owned_meta = {
-        #[cfg(any(mimalloc1, mimalloc2))]
-        #[cfg_attr(feature = "nightly-doc", doc(cfg(any(mimalloc1, mimalloc2))))]
+        #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
+        #[cfg_attr(feature = "nightly-doc", doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))))]
     };
 });
 static_assertions::assert_not_impl_any!(MiLocalHeap<'static>: Send, Sync);

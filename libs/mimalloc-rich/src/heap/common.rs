@@ -242,6 +242,11 @@ pub(crate) use common_code;
 /// # Safety
 /// All arguments to trampoline must be correct,
 /// including `arg` which must point to a valid `&mut F`.
+#[cfg(any(
+    feature = "force-mimalloc-v1",
+    feature = "force-mimalloc-v2",
+    feature = "force-mimalloc-v3"
+))]
 pub(crate) unsafe extern "C" fn heap_visitor_trampoline<F: HeapVisitorFunc>(
     heap: *const sys::mi_heap_t,
     area: *const sys::mi_heap_area_t,
