@@ -50,9 +50,9 @@ jobs:
           - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-02"
           - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-03"
           - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-04"
-          - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-all mimalloc-rich-sys/force-mimalloc-v1"
-          - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-all mimalloc-rich-sys/force-mimalloc-v2"
-          - "mimalloc-rich/vendored mimalloc-rich-sys/debug-if-debug mimalloc-rich-sys/force-mimalloc-v3"
+          - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-all mimalloc-rich/force-mimalloc-v1"
+          - "mimalloc-rich/vendored mimalloc-rich/allocator-api2-all mimalloc-rich/force-mimalloc-v2"
+          - "mimalloc-rich/vendored mimalloc-rich-sys/debug-if-debug mimalloc-rich/force-mimalloc-v3"
         rustflags:
           - ""
         extra_flags:
@@ -63,9 +63,9 @@ jobs:
           - rust: nightly
             features: "mimalloc-rich/vendored mimalloc-rich/nightly"
           - rust: nightly
-            features: "mimalloc-rich/vendored mimalloc-rich/nightly mimalloc-rich-sys/force-mimalloc-v2"
+            features: "mimalloc-rich/vendored mimalloc-rich/nightly mimalloc-rich/force-mimalloc-v2"
           - rust: nightly
-            features: "mimalloc-rich/vendored mimalloc-rich/nightly mimalloc-rich-sys/force-mimalloc-v1"
+            features: "mimalloc-rich/vendored mimalloc-rich/nightly mimalloc-rich/force-mimalloc-v1"
           - rust: nightly
             features: "mimalloc-rich/vendored mimalloc-rich/nightly mimalloc-rich/allocator-api2-all"
           - rust: nightly
@@ -74,11 +74,11 @@ jobs:
             extra_flags: "--target x86_64-unknown-linux-gnu"
           - rust: nightly
             rustflags: "-Zsanitizer=address"
-            features: "mimalloc-rich/vendored mimalloc-rich/debug-if-debug mimalloc-rich-sys/sanitize-address mimalloc-rich-sys/force-mimalloc-v2"
+            features: "mimalloc-rich/vendored mimalloc-rich/debug-if-debug mimalloc-rich-sys/sanitize-address mimalloc-rich/force-mimalloc-v2"
             extra_flags: "--target x86_64-unknown-linux-gnu"
           - rust: nightly
             rustflags: "-Zsanitizer=address"
-            features: "mimalloc-rich/vendored mimalloc-rich/debug-if-debug mimalloc-rich-sys/sanitize-address mimalloc-rich-sys/force-mimalloc-v1"
+            features: "mimalloc-rich/vendored mimalloc-rich/debug-if-debug mimalloc-rich-sys/sanitize-address mimalloc-rich/force-mimalloc-v1"
             extra_flags: "--target x86_64-unknown-linux-gnu"
 
     steps:

@@ -43,6 +43,15 @@ vendored = ["mimalloc-rich-sys/vendored"]
 # or a requested option is not supported
 vendored-fallback = ["mimalloc-rich-sys/vendored-fallback"]
 
+# Force use of a specific major version of mimalloc.
+#
+# These implicitly enable the `vendored-fallback` feature,
+# although this is not a guarantee and  may change in the future.
+
+force-mimalloc-v1 = ["mimalloc-rich-sys/force-mimalloc-v1"]
+force-mimalloc-v2 = ["mimalloc-rich-sys/force-mimalloc-v2"]
+force-mimalloc-v3 = ["mimalloc-rich-sys/force-mimalloc-v3"]
+
 [[test]]
 name = "hashbrown"
 required-features = ["allocator-api2-02"]
