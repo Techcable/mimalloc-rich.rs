@@ -12,6 +12,14 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+## v0.1.1 - 2026-12-06
+Use native `mi_theap_realloc_aligned` on versions where available.
+
+This means that on mimalloc v3.7.0 or newer,
+`MiLocalHeap` needs only one pointer instead of two.
+Mimalloc v1 and v2 are not affected by the underlying problem
+so `MiLocalHeap` is always one pointer on those versions.
+
 ### Changed
 - Use native `mi_theap_realloc_aligned` on mimalloc v3.7.0 or newer (tpuslvmz)
   - This function and its `rezalloc` counterpart was added in mimalloc v3.7.0 (PR [mimalloc#1477])
