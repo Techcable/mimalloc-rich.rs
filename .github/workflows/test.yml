@@ -84,6 +84,13 @@ jobs:
             rustflags: "-Zsanitizer=address"
             features: "mimalloc-rich/vendored mimalloc-rich/debug-if-debug mimalloc-rich-sys/sanitize-address mimalloc-rich/force-mimalloc-v1"
             extra_flags: "--target x86_64-unknown-linux-gnu"
+          # Older mimalloc v3 release, from before microsoft/mimalloc#1477 (added in 3.7.0).
+          # Exercises the code paths that work around its absence.
+          - rust: stable
+            features: "mimalloc-rich/vendored mimalloc-rich/debug-if-debug mimalloc-rich/allocator-api2-all mimalloc-rich/force-mimalloc-v3"
+            # mimalloc-rich-src-v3 1.6.102 vendors mimalloc 3.6.1
+            # (the crate's versioning scheme is described in its Cargo.toml)
+            src_v3_version: "1.6.102"
 
     steps:
       - uses: actions/checkout@v7
@@ -92,6 +99,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.rust }}
+      - name: Pin mimalloc-rich-src-v3 to a published version
+        if: ${{ matrix.src_v3_version }}
+        env:
+          SRC_V3_VERSION: ${{ matrix.src_v3_version }}
+        # The workspace declares this as `{ path = "...", version = "1" }`.
+        # Inside the workspace, cargo always resolves such a dependency to the local path
+        # (the `version` only matters once published), and a path source has exactly one version.
+        # So `cargo update --precise` cannot select a crates.io release here:
+        # it silently succeeds while leaving the lockfile at the local version.
+        # Instead, replace the `workspace = true` build-dependency in mimalloc-rich-sys
+        # (its only user) with an exact crates.io requirement, which switches the source.
+        run: |
+          cargo add --package mimalloc-rich-sys --build --optional "mimalloc-rich-src-v3@=$SRC_V3_VERSION"
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
