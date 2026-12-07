@@ -93,6 +93,26 @@ macro_rules! common_code {
                     }
 
                     #[inline]
+                    #[cfg(mimalloc_has_rezalloc_sized)]
+                    unsafe fn rezalloc_aligned_sized(
+                        &self,
+                        ptr: *mut c_void,
+                        old_size: usize,
+                        layout: Layout,
+                    ) -> Result<NonNull<c_void>, OutOfMemoryError> {
+                        // SAFETY: Guaranteed by caller
+                        unsafe {
+                            OutOfMemoryError::if_null($ffi_mod::[<$ffi_prefix _rezalloc_aligned_sized>](
+                                self.as_ptr(),
+                                ptr,
+                                old_size,
+                                layout.size(),
+                                layout.align(),
+                            ))
+                        }
+                    }
+
+                    #[inline]
                     fn collect(&self, force: bool) {
                         // SAFETY: always safe to call
                         unsafe {
@@ -194,6 +214,16 @@ macro_rules! common_code {
                     Ok(NonNull::slice_from_raw_parts(
                         // SAFETY: Caller guarantees the original pointer is correct
                         unsafe { self.realloc_aligned(ptr.as_ptr().cast(), new_layout)?.cast::<u8>() },
+                        new_layout.size(),
+                    ))
+                }
+
+                #[inline]
+                #[cfg(mimalloc_has_rezalloc_sized)]
+                unsafe fn grow_zeroed(&self, ptr: NonNull<u8>, old_layout: Layout, new_layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+                    Ok(NonNull::slice_from_raw_parts(
+                        // SAFETY: Caller guarantees the original pointer and `old_layout` are correct
+                        unsafe { self.rezalloc_aligned_sized(ptr.as_ptr().cast(), old_layout.size(), new_layout)?.cast::<u8>() },
                         new_layout.size(),
                     ))
                 }

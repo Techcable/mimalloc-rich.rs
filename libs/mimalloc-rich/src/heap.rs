@@ -108,6 +108,29 @@ pub unsafe trait MiHeap: Debug + Sized + common::Sealed {
     /// This is guaranteed by `!Send` and `!Sync` bounds.
     unsafe fn rezalloc_aligned(&self, ptr: *mut c_void, layout: Layout) -> Result<NonNull<c_void>, OutOfMemoryError>;
 
+    /// Re-allocate a zero-initialized block of memory in this heap,
+    /// changing the size of memory from `old_size` to `layout.size`
+    ///
+    /// Similar to [`crate::mi_rezalloc_aligned_sized`], but specific to this heap.
+    /// Requires the same version of mimalloc that that function does.
+    ///
+    /// # Safety
+    /// The original memory must be allocated from this heap.
+    ///
+    /// The `old_size` must be correct,
+    /// or memory may not be zero-initialized as expected.
+    ///
+    /// If this is a thread-local heap, this must only be invoked from the heap's original thread.
+    /// This is guaranteed by `!Send` and `!Sync` bounds.
+    #[cfg(mimalloc_has_rezalloc_sized)]
+    #[cfg_attr(feature = "nightly-doc", doc(cfg(mimalloc_has_rezalloc_sized)))]
+    unsafe fn rezalloc_aligned_sized(
+        &self,
+        ptr: *mut c_void,
+        old_size: usize,
+        layout: Layout,
+    ) -> Result<NonNull<c_void>, OutOfMemoryError>;
+
     /// Free memory allocated in this heap.
     ///
     /// This unconditionally delegates to [`crate::mi_free`],

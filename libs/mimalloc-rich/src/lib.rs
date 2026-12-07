@@ -181,15 +181,14 @@ pub unsafe fn mi_expand(ptr: *mut c_void, new_size: usize) -> Result<NonNull<c_v
 /// Re-allocate a zero-initialized block of memory with the specified size and alignment.
 ///
 /// If the pointer `p` is null, this behaves the same as [`mi_zalloc_aligned`].
-/// If newsize is larger than the original size allocated for p,
-/// the bytes after the original size are zero-initialized.
-///
 /// If an error is returned, the original memory is not freed.
 ///
 /// *WARNING*: A zero-initialized re-allocations is only valid on memory
 /// that was originally allocated with zero initialization too.
 /// This means this function can not be used to implement [`core::alloc::Allocator::grow_zeroed`],
 /// because that is well-defined to call even if the original memory was not zero-initialized.
+/// Use the function [`mi_rezalloc_aligned_sized`] if that is desired (although that function is not
+/// available on older versions of mimalloc).
 ///
 /// ## Safety
 /// The original pointer must be correctly allocated,
@@ -201,6 +200,39 @@ pub unsafe fn mi_expand(ptr: *mut c_void, new_size: usize) -> Result<NonNull<c_v
 pub unsafe fn mi_rezalloc_aligned(ptr: *mut c_void, layout: Layout) -> Result<NonNull<c_void>, OutOfMemoryError> {
     // SAFETY: Caller guarantees old pointer is valid and was originally zero-initialized
     unsafe { OutOfMemoryError::if_null(sys::mi_rezalloc_aligned(ptr, layout.size(), layout.align())) }
+}
+
+/// Re-allocate a zero-initialized block of memory with a fixed alignment,
+/// changing the specified size from `old_size` to `new_layout.size()`.
+///
+/// Behaves very similarly to [`mi_rezalloc_aligned`],
+/// but is well-defined even if the original memory was not zero-initialized.
+/// This means it can be used to implement [`core::alloc::Allocator::grow_zeroed`].
+///
+/// Only present on mimalloc version v3.7.2 or newer.
+///
+/// ## Safety
+/// The original pointer must be correctly allocated,
+/// fulfilling the same requirements as [`mi_free`].
+///
+/// The `old_size` must be correct for zero-initialization to occur as expected.
+#[inline]
+#[cfg(mimalloc_has_rezalloc_sized)]
+#[cfg_attr(feature = "nightly-doc", doc(cfg(mimalloc_has_rezalloc_sized)))]
+pub unsafe fn mi_rezalloc_aligned_sized(
+    ptr: *mut c_void,
+    old_size: usize,
+    new_layout: Layout,
+) -> Result<NonNull<c_void>, OutOfMemoryError> {
+    // SAFETY: Caller guarantees old pointer is valid and `old_size` is accurate
+    unsafe {
+        OutOfMemoryError::if_null(sys::mi_rezalloc_aligned_sized(
+            ptr,
+            old_size,
+            new_layout.size(),
+            new_layout.align(),
+        ))
+    }
 }
 
 /// Free the specified pointer, calling [`sys::mi_free`].

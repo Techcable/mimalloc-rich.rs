@@ -37,6 +37,8 @@ mod theap {
             pub use sys::mi_heap_t as mi_theap_t;
         } else if #[cfg(mimalloc3)] {
             pub use sys::mi_theap_t;
+            #[cfg(mimalloc_has_rezalloc_sized)]
+            pub use sys::mi_theap_rezalloc_aligned_sized;
         } else {
             compile_error!("Unknown version");
         }

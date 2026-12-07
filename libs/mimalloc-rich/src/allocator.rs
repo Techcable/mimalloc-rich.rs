@@ -125,6 +125,19 @@ unsafe impl crate::internal_alloc_api::Allocator for MiMalloc {
         let res = unsafe { crate::mi_realloc_aligned(ptr.as_ptr().cast(), new_layout) }?;
         Ok(self.handle_alloc_res(res, new_layout))
     }
+
+    #[inline]
+    #[cfg(mimalloc_has_rezalloc_sized)]
+    unsafe fn grow_zeroed(
+        &self,
+        ptr: NonNull<u8>,
+        old_layout: Layout,
+        new_layout: Layout,
+    ) -> Result<NonNull<[u8]>, AllocError> {
+        // SAFETY: Caller guarantees validity
+        let res = unsafe { crate::mi_rezalloc_aligned_sized(ptr.as_ptr().cast(), old_layout.size(), new_layout) }?;
+        Ok(self.handle_alloc_res(res, new_layout))
+    }
 }
 
 impl_public_allocator_traits!(impl Allocator for MiMalloc);

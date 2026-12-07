@@ -12,11 +12,20 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Added
+- Expose new `mi_rezalloc_aligned_sized` API added in mimalloc v3.7.2 (umrotukw)
+  - Missing on older versions of mimalloc
+  - Rationale for addition is discussed in [mimalloc#1503]
+
 ### Changes
+- When possible, implement `Allocator::grow_zeroed` in terms of `mi_rezalloc_aligned_sized` (umrotukw)
+  - Should be more efficient than default implementation
 - Better describe safety issues with thread-local heaps in documentation of `MiHeap` (xozlmkyw)
 
 ### Fixed
 - Do proper semver check for `cfg(mimalloc_has_pr1477)` (ptuvnzsx)
+
+[mimalloc#1503]: https://github.com/microsoft/mimalloc/issues/1503
 
 ## v0.1.2 - 2026-12-06
 Expose `MiLocalHeap::from_borrowed_ptr` function

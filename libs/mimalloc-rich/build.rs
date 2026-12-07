@@ -40,7 +40,10 @@ pub fn main() -> anyhow::Result<()> {
     if mimalloc_version >= semver::Version::new(3, 7, 0) {
         println!("cargo::rustc-cfg=mimalloc_has_pr1477");
     }
-
+    println!("cargo::rustc-check-cfg=cfg(mimalloc_has_rezalloc_sized)");
+    if mimalloc_version >= semver::Version::new(3, 7, 2) {
+        println!("cargo::rustc-cfg=mimalloc_has_rezalloc_sized");
+    }
     Ok(())
 }
 
