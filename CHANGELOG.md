@@ -14,6 +14,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ### Added
 - Expose `MiSyncHeap::with_borrowed_ptr` on mimalloc v3 (lmzlxswr)
+- Expose `MiLocalHeap::with_owning_heap` binding to `mi_theap_get_heap` (slpquksu)
+  - This function panics if the underlying function returns null,
+    which can heck happen when called on the special empty theap.
 
 ### Changes
 - Add `#[track_caller]` to null-check in `MiSyncHeap::local_heap` (zzullxvn)

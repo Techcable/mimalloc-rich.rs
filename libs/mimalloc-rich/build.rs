@@ -41,8 +41,10 @@ pub fn main() -> anyhow::Result<()> {
         println!("cargo::rustc-cfg=mimalloc_has_pr1477");
     }
     println!("cargo::rustc-check-cfg=cfg(mimalloc_has_rezalloc_sized)");
+    println!("cargo::rustc-check-cfg=cfg(mimalloc_has_theap_get_heap)");
     if mimalloc_version >= semver::Version::new(3, 7, 2) {
         println!("cargo::rustc-cfg=mimalloc_has_rezalloc_sized");
+        println!("cargo::rustc-cfg=mimalloc_has_theap_get_heap");
     }
     Ok(())
 }

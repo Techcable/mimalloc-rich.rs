@@ -229,6 +229,38 @@ impl MiLocalHeap<'_> {
             ptr: unsafe { NonNull::new_unchecked(theap) },
         }
     }
+
+    /// Get a temporary reference to the [`MiSyncHeap`] heap that owns this heap.
+    ///
+    /// Since this doesn't acquire ownership of the heap,
+    /// it must be executed inside a closure.
+    ///
+    /// Requires mimalloc v3.7.2 or newer.
+    ///
+    /// # Panics
+    /// This will panic if the owning heap is null.
+    /// The mimalloc docs say this can happen if this is the special empty theap.
+    /// As a result, the null-check is enabled even in release mode.
+    ///
+    /// [`MiSyncHeap`]: crate::heap::MiSyncHeap
+    #[cfg(all(feature = "force-mimalloc-v3", mimalloc_has_theap_get_heap))]
+    #[cfg_attr(
+        feature = "nightly-doc",
+        doc(cfg(all(feature = "force-mimalloc-v3", mimalloc_has_theap_get_heap)))
+    )]
+    #[inline]
+    #[track_caller]
+    pub fn with_owning_heap<R>(&self, func: impl FnOnce(&crate::heap::MiSyncHeap) -> R) -> R {
+        use crate::heap::MiHeap;
+        let theap = self.as_ptr();
+        // SAFETY: We know this theap is valid
+        let owning_heap = unsafe { crate::sys::mi_theap_get_heap(theap) };
+        // The docs say this can happen
+        // The check should be relatively cheap in comparison to an allocation
+        assert!(!owning_heap.is_null(), "result of `mi_theap_get_heap` is null");
+        // SAFETY: We trust the result of mi_theap_get_heap
+        unsafe { crate::heap::MiSyncHeap::with_borrowed_ptr(owning_heap, func) }
+    }
 }
 impl MiLocalHeap<'static> {
     /// Convert an owned pointer to a heap into a [`MiLocalHeap`] wrapper.
