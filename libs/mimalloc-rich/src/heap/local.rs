@@ -175,10 +175,14 @@ mod theap {
 #[expect(non_camel_case_types, reason = "mirrors C naming")]
 pub type mi_theap_t = self::theap::mi_theap_t;
 
-/// A thread-local heap.
+/// A thread-local heap (or "theap" in mimalloc v3 terminology).
 ///
 /// In mimalloc v2 this is owned and the lifetime always 'static.
 /// In mimalloc v3 this is bound to a particular [`crate::heap::MiSyncHeap`].
+///
+/// In mimalloc v3, there is a special "empty theap" in which allocation always fails.
+/// In the future we may decide that this is not a valid [`MiLocalHeap`],
+/// but for now it is a possibility.
 ///
 /// # Thread Safety
 /// The heap is not thread safe to allocate from another thread, so is `!Sync`.

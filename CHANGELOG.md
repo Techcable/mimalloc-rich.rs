@@ -20,6 +20,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 [heap_theap-non-null]: https://github.com/microsoft/mimalloc/blob/v3.7.0/doc/mimalloc-doc.h#L1787-L1789
 
+### Documented
+- Acknowledge the existence of the "empty theap" (rmmzszms)
+
 ## v0.1.3 - 2026-12-06
 Use `mi_rezalloc_aligned_sized` to implement `Allocator::grow_zeroed`.
 
