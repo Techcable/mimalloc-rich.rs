@@ -254,7 +254,8 @@ impl MiLocalHeap<'static> {
 
     /// Using a borrowed pointer to the heap, execute the specified closure.
     ///
-    /// This function is not currently available on v3 due to implementation limitations.
+    /// This function is not available on mimalloc v3.
+    /// Instead, use the `from_borrowed_ptr` method.
     ///
     /// # Safety
     /// The pointer must represent a valid heap,
