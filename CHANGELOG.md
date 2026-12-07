@@ -12,6 +12,13 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+## v0.1.4 - 2026-12-07
+Expose `MiLocalHeap::with_owning_heap` binding to `mi_theap_get_heap`
+
+The `mimalloc-rich-sys` build script now verifies the version in `mimalloc.h` header
+matches the version declared in the cmake version file.
+The build script also uses `mimalloc.h` to do more accurate version detection for system libraries.
+
 ### Added
 - Expose `MiSyncHeap::with_borrowed_ptr` on mimalloc v3 (lmzlxswr)
 - Expose `MiLocalHeap::with_owning_heap` binding to `mi_theap_get_heap` (slpquksu)
