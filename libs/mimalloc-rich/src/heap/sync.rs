@@ -54,9 +54,9 @@ impl MiSyncHeap {
         // Verify non-null with a runtime check
         // This is currently never NULL,
         // but that is not a public API guarantee (see PR#1483)
-        let local_heap = NonNull::new(local_heap).expect("result `mi_heap_theap` is null");
+        assert!(!local_heap.is_null(), "result `mi_heap_theap` is null");
         // SAFETY: Trust the result of mi_heap_theap to valid
-        unsafe { MiLocalHeap::from_raw_parts(local_heap, self.ptr) }
+        unsafe { MiLocalHeap::from_borrowed_ptr(local_heap) }
     }
 
     super::common::common_code!(@visit_blocks {
@@ -80,6 +80,5 @@ super::common::common_code!(impl MiSyncHeap {
     type Owned = MiSyncHeap;
     ffi_mod = sys;
     ffi_prefix = mi_heap;
-    realloc_aligned_ptr_method = as_ptr;
     owned_meta = {};
 });

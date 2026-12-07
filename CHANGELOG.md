@@ -12,6 +12,17 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Added
+- In mimalloc v3, expose `MiLocalHeap::from_borrowed_ptr` function (yomrppsr)
+
+### Changes
+- Never store owning heap in `LocalHeap` (yomrppsr)
+  - Emulate `mi_theap_realloc_aligned` using `mi_usable_size` and fallback copying
+  - Cannot use `mi_heap_of` right now in case the user mixes heaps.
+    Right now it is unclear if this heap mixing is allowed (issue [mimalloc#1537])
+
+[mimalloc#1537]: https://github.com/microsoft/mimalloc/issues/1537
+
 ## v0.1.1 - 2026-12-06
 Use native `mi_theap_realloc_aligned` on versions where available.
 

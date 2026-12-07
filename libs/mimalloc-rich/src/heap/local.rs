@@ -48,58 +48,118 @@ mod theap {
                 mi_heap_realloc_aligned as mi_theap_realloc_aligned,
                 mi_heap_rezalloc_aligned as mi_theap_rezalloc_aligned,
             };
-            /// All heaps are thread-local,
-            /// so an "owning heap" is not a meaningful concept.
-            ///
-            /// In this case, there is no need for PR#1477 in the first place
-            #[derive(Copy, Clone)]
-            pub struct MaybeOwningHeap;
-            /// We just use the regular heap pointer for `theap_rezalloc_aligned`
-            pub type RezallocAlignedHeapPtr = *mut sys::mi_heap_t;
         } else if #[cfg(all(mimalloc3, mimalloc_has_pr1477))] {
+            // This version of mimalloc has accepted PR mimalloc#1477.
+            //
+            // This means `theap_rezalloc_aligned` is available and we don't need
+            // any sort of workaround
             pub use crate::sys::{
                 mi_theap_realloc_aligned,
                 mi_theap_rezalloc_aligned,
             };
-            /// This version of mimalloc has accepted PR mimalloc#1477.
-            ///
-            /// This means `theap_rezalloc_aligned` is available and we don't need
-            /// to carry along an extra owning heap.
-            #[derive(Copy, Clone)]
-            pub struct MaybeOwningHeap;
-            impl MaybeOwningHeap {
-                #[inline]
-                pub fn from_ptr(_ptr: core::ptr::NonNull<sys::mi_heap_t>) -> Self {
-                    MaybeOwningHeap
-                }
-            }
-            /// Use a regular theap pointer for `theap_rezalloc_aligned`
-            pub type RezallocAlignedHeapPtr = *mut sys::mi_theap_t;
         } else if #[cfg(all(mimalloc3, not(mimalloc_has_pr1477)))] {
-            /// This version of mimalloc has accepted PR mimalloc#1477,
-            /// meaning there is no  `theap_rezalloc_aligned` method.
+            /// Perform a heap-local aligned reallocation.
             ///
-            /// As a workaround, we carry along the owning heap of every theap
-            #[derive(Copy, Clone)]
-            pub struct MaybeOwningHeap(core::ptr::NonNull<sys::mi_heap_t>);
-            impl MaybeOwningHeap {
-                #[inline]
-                pub fn from_ptr(ptr: core::ptr::NonNull<sys::mi_heap_t>) -> Self {
-                    MaybeOwningHeap(ptr)
-                }
-                #[inline]
-                pub fn as_ptr(self) -> *mut sys::mi_heap_t {
-                    self.0.as_ptr()
+            /// # Safety
+            /// Same requirements as [`sys::mi_heap_realloc_aligned`],
+            /// but with a thread-local heap instead of a first-class heap.
+            ///
+            /// ## Fallback
+            /// This version of mimalloc has not accepted PR mimalloc#1477,
+            /// meaning there is no native `mi_theap_realloc_aligned` method.
+            ///
+            /// This function emulates that functionality by always copying + freeing when the size needs to grow.
+            ///
+            /// While [`sys::mi_heap_of`] could be a nice replacement,
+            /// we cannot use it as it is unclear if mixing heaps is allowed (issue [mimalloc#1537]).
+            /// The use of [`sys::mi_usable_size`] should work well enough here.
+            ///
+            /// Previously we stored the owning heap and called `mi_heap_realloc_aligned.
+            /// This was changed in change yomrppsr to simplify the implementation
+            /// and allow exposing the [`super::MiLocalHeap::from_borrowed_ptr`] function.
+            ///
+            /// [mimalloc#1537]: https://github.com/microsoft/mimalloc/issues/1537
+            pub unsafe fn mi_theap_realloc_aligned(
+                theap: *mut mi_theap_t,
+                p: *mut core::ffi::c_void,
+                newsize: usize,
+                alignment: usize,
+            ) -> *mut core::ffi::c_void {
+                // SAFETY: Caller guarantees that theap is valid
+                unsafe {
+                    mi_theap_realloc_fallback(
+                        sys::mi_theap_malloc_aligned,
+                        theap,
+                        p,
+                        newsize,
+                        alignment
+                    )
                 }
             }
-            /// Need to pass the owning heap instead of the theap
-            /// as we are emulating the missing functions.
-            pub type RezallocAlignedHeapPtr = *mut sys::mi_heap_t;
-            /// Emulate `mi_theap_realloc_aligned` with `mi_heap_realloc_aligned`
-            pub use crate::sys::{
-                mi_heap_realloc_aligned as mi_theap_realloc_aligned,
-                mi_heap_rezalloc_aligned as mi_theap_rezalloc_aligned,
-            };
+            /// Same as [`mi_theap_realloc_aligned`], but for zero-initialization.
+            pub unsafe fn mi_theap_rezalloc_aligned(
+                theap: *mut mi_theap_t,
+                p: *mut core::ffi::c_void,
+                newsize: usize,
+                alignment: usize,
+            ) -> *mut core::ffi::c_void
+            {
+                // SAFETY: Caller guarantees that theap is valid
+                unsafe {
+                    mi_theap_realloc_fallback(
+                        sys::mi_theap_zalloc_aligned,
+                        theap,
+                        p,
+                        newsize,
+                        alignment
+                    )
+                }
+            }
+            /// Implementation of [`mi_theap_realloc_aligned`].
+            ///
+            /// # Safety
+            /// The theap must be valid and the allocation function should behave as expected.
+            #[inline(always)]
+            unsafe fn mi_theap_realloc_fallback(
+                alloc_func: unsafe extern "C" fn(*mut mi_theap_t, newsize: usize, alignment: usize) -> *mut core::ffi::c_void,
+                theap: *mut mi_theap_t,
+                p: *mut core::ffi::c_void,
+                newsize: usize,
+                alignment: usize,
+            ) -> *mut core::ffi::c_void {
+                if p.is_null() {
+                    // SAFETY: Caller guarantees that the heap is valid
+                    unsafe {
+                        return alloc_func(theap, newsize, alignment);
+                    }
+                }
+                // SAFETY: We know pointer is allocated from mimalloc,
+                // so we can call usable_size on it
+                let original_usable_size = unsafe { sys::mi_usable_size(p) };
+                if newsize < (original_usable_size / 2) || newsize > original_usable_size || p.addr() % alignment != 0 {
+                    // want to/need to reallocate
+                    // SAFETY: Know the theap pointer is valid
+                    let new_memory = unsafe { alloc_func(theap, newsize, alignment) };
+                    if new_memory.is_null() {
+                        // docs say we don't free in this case
+                        return core::ptr::null_mut();
+                    }
+                    // SAFETY: we trust usable_size, and it's fine to copy uninitialized memory
+                    unsafe {
+                        new_memory.copy_from_nonoverlapping(
+                            p,
+                            original_usable_size.min(newsize)
+                        );
+                    }
+                    // SAFETY: Caller guarantees pointer is valid
+                    unsafe { crate::mi_free(p) }
+
+                    new_memory
+                } else {
+                    // original allocation is fine, so return it
+                    p
+                }
+            }
         } else {
             compile_error!("Unknown version");
         }
@@ -125,12 +185,6 @@ pub type mi_theap_t = self::theap::mi_theap_t;
 pub struct MiLocalHeap<'a> {
     marker: PhantomData<&'a ()>,
     ptr: NonNull<mi_theap_t>,
-    /// Workaround for versions of mimalloc v3 without mimalloc#1477.
-    ///
-    /// On mimalloc versions before 3.0 or since 3.7, it is `()`.
-    /// Otherwise, it is a `sys::mi_heap_t` pointer.
-    #[allow(unused)]
-    owning_heap: theap::MaybeOwningHeap,
 }
 /// On mimalloc v3 this is a borrowed reference,
 /// meaning it can be freely and cheaply duplicated.
@@ -145,44 +199,28 @@ impl Clone for MiLocalHeap<'_> {
         MiLocalHeap {
             marker: self.marker,
             ptr: self.ptr,
-            owning_heap: self.owning_heap,
         }
     }
 }
 impl MiLocalHeap<'_> {
+    /// Create a [`MiLocalHeap`] from a borrowed pointer to a thread-local heap.
+    ///
+    /// On mimalloc v3, thread-local heaps are not owned,
+    /// so there is never any destructor to run.
+    ///
+    /// # Safety
+    /// The pointer must point to a valid thread-local heap.
+    ///
+    /// The resulting heap must not outlive the owning [`crate::heap::MiSyncHeap`],
+    /// so the lifetime must be correctly bounded.
+    /// This type must be restricted to the corresponding thread (it is `!Send`).
     #[inline]
     #[cfg(feature = "force-mimalloc-v3")]
-    pub(crate) unsafe fn from_raw_parts(theap: NonNull<mi_theap_t>, heap: NonNull<sys::mi_heap_t>) -> Self {
+    pub unsafe fn from_borrowed_ptr(theap: *mut mi_theap_t) -> Self {
         MiLocalHeap {
             marker: PhantomData,
-            ptr: theap,
-            owning_heap: theap::MaybeOwningHeap::from_ptr(heap),
-        }
-    }
-
-    // TODO: Add this once v3 stops needing the PR mimalloc#1477 workaround
-    #[cfg(any())]
-    pub fn from_borrowed_ptr(theap: *mut mi_theap_t) -> Self {
-        todo!()
-    }
-
-    /// Get the pointer passed to `mi_theap_rezalloc_aligned`.
-    ///
-    /// Needed to workaround absence of mimalloc#1477 on old versions.
-    #[inline]
-    fn as_rezalloc_aligned_ptr(&self) -> theap::RezallocAlignedHeapPtr {
-        cfg_if::cfg_if! {
-            if #[cfg(any(mimalloc1, mimalloc2))] {
-                use crate::heap::MiHeap;
-                // in v1 & v2, heap = theap
-                self.as_ptr()
-            } else if #[cfg(all(mimalloc3, mimalloc_has_pr1477))] {
-                self.ptr.as_ptr()
-            } else if #[cfg(all(mimalloc3, not(mimalloc_has_pr1477)))] {
-                self.owning_heap.as_ptr()
-            } else {
-                compile_error!("unknown version")
-            }
+            // SAFETY: Caller guarantees pointer is valid and non-null
+            ptr: unsafe { NonNull::new_unchecked(theap) },
         }
     }
 }
@@ -209,7 +247,6 @@ impl MiLocalHeap<'static> {
             marker: PhantomData,
             // SAFETY: Caller guarantees pointer is valid and not null
             ptr: unsafe { NonNull::new_unchecked(theap) },
-            owning_heap: theap::MaybeOwningHeap,
         }
     }
 
@@ -236,7 +273,6 @@ super::common::common_code!(impl MiLocalHeap<'_> {
     type Owned = MiLocalHeap<'static>;
     ffi_mod = theap;
     ffi_prefix = mi_theap;
-    realloc_aligned_ptr_method = as_rezalloc_aligned_ptr;
     owned_meta = {
         #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
         #[cfg_attr(feature = "nightly-doc", doc(cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))))]

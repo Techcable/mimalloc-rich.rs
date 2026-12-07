@@ -11,10 +11,6 @@ macro_rules! common_code {
         type Owned = $owned:ty;
         ffi_mod = $ffi_mod:ident;
         ffi_prefix = $ffi_prefix:ident;
-        // HACK: The pointer method to call when implementing
-        // realloc_aligned and rezalloc_aligned
-        // Used to workaround absence of PR mimalloc#1477 on old versions
-        realloc_aligned_ptr_method = $realloc_aligned_ptr_method:ident;
         owned_meta = {
             $(#[$owned_meta:meta])*
         };
@@ -71,7 +67,7 @@ macro_rules! common_code {
                         // SAFETY: Caller guarantees this was allocated from this heap
                         unsafe {
                             OutOfMemoryError::if_null($ffi_mod::[<$ffi_prefix _realloc_aligned>](
-                                self.$realloc_aligned_ptr_method(),
+                                self.as_ptr(),
                                 ptr,
                                 layout.size(),
                                 layout.align(),
@@ -88,7 +84,7 @@ macro_rules! common_code {
                         // SAFETY: Guaranteed by caller
                         unsafe {
                             OutOfMemoryError::if_null($ffi_mod::[<$ffi_prefix _rezalloc_aligned>](
-                                self.$realloc_aligned_ptr_method(),
+                                self.as_ptr(),
                                 ptr,
                                 layout.size(),
                                 layout.align(),
