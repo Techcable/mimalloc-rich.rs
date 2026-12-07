@@ -36,6 +36,14 @@ pub fn verify_version(vendored_source: &VendoredSource) -> anyhow::Result<()> {
     // verify cmake version matches
     let cmake_file = vendored_source.source_root.join("cmake").join(cmake::VERSION_FILE_NAME);
     let cmake_version = cmake::detect_version(&cmake_file).context("Failed to read version from cmake")?;
+    let header_file = vendored_source.source_root.join("include/mimalloc.h");
+    let header_version = header::detect_version(&header_file)?;
+    ensure!(
+        header_version.to_string() == cmake_version,
+        "{} reports mimalloc {header_version}, but {} reports {cmake_version}",
+        header_file.display(),
+        cmake_file.display(),
+    );
     ensure!(
         cmake_version == vendored_source.expected_version,
         "Version detected from cmake ({cmake_version}) doesn't match expected version {expected_version}",
