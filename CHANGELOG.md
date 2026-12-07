@@ -12,6 +12,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+## v0.1.2 - 2026-12-06
+Expose `MiLocalHeap::from_borrowed_ptr` function
+
 ### Added
 - In mimalloc v3, expose `MiLocalHeap::from_borrowed_ptr` function (yomrppsr)
 
