@@ -48,12 +48,13 @@ impl MiSyncHeap {
 
     /// Get the [`MiLocalHeap`] for the current thread.
     #[inline]
+    #[track_caller]
     pub fn local_heap(&self) -> MiLocalHeap<'_> {
         // SAFETY: We know our own pointer is valid
         let local_heap = unsafe { sys::mi_heap_theap(self.ptr.as_ptr()) };
-        // Verify non-null with a runtime check
-        // This is currently never NULL,
-        // but that is not a public API guarantee (see PR#1483)
+        // Verify non-null with an unconditional runtime check (even in release-mode)
+        // TODO: This should be safe to remove, as the docs now guarantee a non-null result (PR #1483),
+        // It is okay to keep the check for now as it is relatively cheap in comparison to allocation
         assert!(!local_heap.is_null(), "result `mi_heap_theap` is null");
         // SAFETY: Trust the result of mi_heap_theap to valid
         unsafe { MiLocalHeap::from_borrowed_ptr(local_heap) }
