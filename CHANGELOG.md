@@ -12,6 +12,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Fixed
+- Do proper semver check for `cfg(mimalloc_has_pr1477)` (ptuvnzsx)
+
 ## v0.1.2 - 2026-12-06
 Expose `MiLocalHeap::from_borrowed_ptr` function
 

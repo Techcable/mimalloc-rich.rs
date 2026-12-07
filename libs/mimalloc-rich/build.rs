@@ -37,7 +37,7 @@ pub fn main() -> anyhow::Result<()> {
     }
 
     println!("cargo::rustc-check-cfg=cfg(mimalloc_has_pr1477)");
-    if mimalloc_version.major >= 3 && mimalloc_version.minor >= 7 {
+    if mimalloc_version >= semver::Version::new(3, 7, 0) {
         println!("cargo::rustc-cfg=mimalloc_has_pr1477");
     }
 
