@@ -12,6 +12,12 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+## v0.1.3 - 2026-12-06
+Use `mi_rezalloc_aligned_sized` to implement `Allocator::grow_zeroed`.
+
+This new function (added in mimalloc v3.7.2) enables a more efficient implementation
+than the default implementation of `Allocator::grow_zeroed` inherited by the trait.
+
 ### Added
 - Expose new `mi_rezalloc_aligned_sized` API added in mimalloc v3.7.2 (umrotukw)
   - Missing on older versions of mimalloc
