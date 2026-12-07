@@ -355,3 +355,324 @@ mod sync {
         }
     }
 }
+
+/// Edge cases of [`MiHeap::realloc_aligned`] and [`MiHeap::rezalloc_aligned`]
+/// on a [`MiLocalHeap`](mimalloc_rich::heap::MiLocalHeap).
+///
+/// These tests were written by an LLM and might be slop.
+///
+/// On mimalloc v3 before 3.7 (without PR mimalloc#1477),
+/// these exercise the emulated `mi_theap_realloc_aligned` fallback.
+/// Every other version calls into mimalloc directly,
+/// and the tests should pass there too,
+/// so the fallback is checked against mimalloc's own behavior.
+///
+/// Whether a block is reused in place is an implementation detail
+/// that differs between mimalloc versions,
+/// so it is only asserted when the contract forces a move
+/// (growing past the usable size, or increasing the alignment of a misaligned block).
+/// Whenever the block moves, the old one must be freed.
+mod realloc_slop {
+    use mimalloc_rich::heap::{MiLocalHeap, MiOwnedHeap};
+
+    use super::*;
+
+    /// The heap that owns the [`MiLocalHeap`] under test.
+    #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
+    type OwnerHeap = MiLocalHeap<'static>;
+    /// The heap that owns the [`MiLocalHeap`] under test.
+    #[cfg(feature = "force-mimalloc-v3")]
+    type OwnerHeap = mimalloc_rich::heap::MiSyncHeap;
+
+    /// Run `func` with a fresh local heap and the heap that owns it.
+    ///
+    /// On v1/v2 these are the same heap.
+    fn with_local_heap(func: impl FnOnce(&OwnerHeap, &MiLocalHeap<'_>)) {
+        let owner = OwnerHeap::new().unwrap();
+        #[cfg(any(feature = "force-mimalloc-v1", feature = "force-mimalloc-v2"))]
+        func(&owner, &owner);
+        #[cfg(feature = "force-mimalloc-v3")]
+        func(&owner, &owner.local_heap());
+    }
+
+    /// Check whether `ptr` is a live block of `owner`.
+    fn is_live_block(owner: &OwnerHeap, ptr: NonNull<u8>) -> bool {
+        let mut found = false;
+        // SAFETY: Does not mutate the heap or its memory
+        let res = unsafe {
+            owner.visit_blocks(true, &mut |_heap, _area, block: *mut c_void, _size| {
+                found |= block == ptr.as_ptr().cast();
+                ControlFlow::Continue(())
+            })
+        };
+        assert_eq!(res, ControlFlow::Continue(()));
+        found
+    }
+
+    /// If the reallocation moved the block, check that the old one was freed.
+    fn assert_old_freed(owner: &OwnerHeap, old: NonNull<u8>, new: NonNull<u8>) {
+        if old != new {
+            assert!(!is_live_block(owner, old), "old block leaked");
+        }
+    }
+
+    /// Check that the `len` bytes at `offset` into the block are equal to `fill`.
+    ///
+    /// # Safety
+    /// The pointer must be valid for reads of `offset + len` bytes.
+    unsafe fn assert_filled_at(ptr: NonNull<u8>, offset: usize, len: usize, fill: u8) {
+        // SAFETY: Guaranteed by caller
+        let ptr = unsafe { ptr.add(offset) };
+        // SAFETY: Guaranteed by caller
+        unsafe { assert_filled(ptr, len, fill) }
+    }
+
+    fn usable_size(ptr: NonNull<u8>) -> usize {
+        // SAFETY: Only called on live blocks allocated by mimalloc
+        unsafe { mimalloc_rich::mi_usable_size(ptr.as_ptr().cast()) }
+    }
+
+    fn layout(size: usize, align: usize) -> Layout {
+        Layout::from_size_align(size, align).unwrap()
+    }
+
+    /// Reallocate `ptr`, checking the alignment of the result.
+    ///
+    /// # Safety
+    /// Same as [`MiHeap::realloc_aligned`] (or [`MiHeap::rezalloc_aligned`] if `zero` is set).
+    unsafe fn realloc(heap: &MiLocalHeap<'_>, ptr: *mut u8, layout: Layout, zero: bool) -> NonNull<u8> {
+        let res = if zero {
+            // SAFETY: Guaranteed by caller
+            unsafe { heap.rezalloc_aligned(ptr.cast(), layout) }
+        } else {
+            // SAFETY: Guaranteed by caller
+            unsafe { heap.realloc_aligned(ptr.cast(), layout) }
+        };
+        let new_ptr = res.expect("realloc failed").cast::<u8>();
+        assert_eq!(new_ptr.as_ptr().addr() % layout.align(), 0, "misaligned");
+        assert!(usable_size(new_ptr) >= layout.size(), "block too small");
+        new_ptr
+    }
+
+    /// Allocate a zeroed block of `len` bytes and fill its first `fill_len` bytes with `fill`.
+    fn zalloc_filled(heap: &MiLocalHeap<'_>, len: usize, fill_len: usize, fill: u8) -> NonNull<u8> {
+        assert!(fill_len <= len);
+        let ptr = heap
+            .zalloc_aligned(layout(len, 16))
+            .expect("zalloc failed")
+            .cast::<u8>();
+        // SAFETY: zalloc zeroes the whole usable size
+        unsafe { assert_filled(ptr, usable_size(ptr), 0) };
+        // SAFETY: Just allocated `len >= fill_len` bytes
+        unsafe { ptr.as_ptr().write_bytes(fill, fill_len) };
+        ptr
+    }
+
+    /// Allocate a block with `alloc` that is *not* aligned to `align`,
+    /// so a reallocation with that alignment cannot be done in place.
+    fn alloc_misaligned(align: usize, mut alloc: impl FnMut() -> NonNull<u8>) -> NonNull<u8> {
+        let mut rejected = Vec::new();
+        let ptr = loop {
+            let ptr = alloc();
+            if ptr.as_ptr().addr() % align != 0 {
+                break ptr;
+            }
+            rejected.push(ptr);
+        };
+        for p in rejected {
+            // SAFETY: Allocated from mimalloc and never used again
+            unsafe { mimalloc_rich::mi_free(p.as_ptr().cast()) };
+        }
+        ptr
+    }
+
+    fn free(ptr: NonNull<u8>) {
+        // SAFETY: Only called on live blocks allocated by mimalloc
+        unsafe { mimalloc_rich::mi_free(ptr.as_ptr().cast()) };
+    }
+
+    #[test]
+    fn realloc_null_allocates() {
+        with_local_heap(|_owner, heap| {
+            // SAFETY: Null is always allowed
+            let ptr = unsafe { realloc(heap, core::ptr::null_mut(), layout(100, 64), false) };
+            // SAFETY: Allocated with at least 100 bytes
+            unsafe { ptr.as_ptr().write_bytes(0xEE, 100) };
+            // SAFETY: Just initialized 100 bytes
+            unsafe { assert_filled(ptr, 100, 0xEE) };
+            free(ptr);
+        });
+    }
+
+    #[test]
+    fn rezalloc_null_allocates_zeroed() {
+        with_local_heap(|_owner, heap| {
+            // SAFETY: Null is always allowed
+            let ptr = unsafe { realloc(heap, core::ptr::null_mut(), layout(100, 64), true) };
+            // SAFETY: Allocated with at least 100 bytes
+            unsafe { assert_filled(ptr, 100, 0) };
+            free(ptr);
+        });
+    }
+
+    /// Growing past the usable size copies to a new block and frees the old one.
+    #[test]
+    fn grow_copies_and_frees() {
+        with_local_heap(|owner, heap| {
+            let ptr = alloc_filled(heap, 64, 0x11);
+            assert!(is_live_block(owner, ptr));
+            // SAFETY: Allocated from this heap
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(64 * 1024, 16), false) };
+            assert_ne!(new_ptr, ptr, "grew in place past the usable size");
+            // SAFETY: First 64 bytes are preserved
+            unsafe { assert_filled(new_ptr, 64, 0x11) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Growing within the usable size (the fallback reuses the block).
+    #[test]
+    fn grow_within_usable_size() {
+        with_local_heap(|owner, heap| {
+            let ptr = alloc_filled(heap, 100, 0x22);
+            let usable = usable_size(ptr);
+            // SAFETY: Allocated from this heap
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(usable, 16), false) };
+            // SAFETY: First 100 bytes are preserved
+            unsafe { assert_filled(new_ptr, 100, 0x22) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Shrinking by less than half (the fallback reuses the block).
+    #[test]
+    fn shrink_slightly() {
+        with_local_heap(|owner, heap| {
+            let ptr = alloc_filled(heap, 1000, 0x33);
+            // SAFETY: Allocated from this heap
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(900, 16), false) };
+            // SAFETY: First 900 bytes are preserved
+            unsafe { assert_filled(new_ptr, 900, 0x33) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Shrinking below half the usable size (the fallback moves to a smaller block).
+    #[test]
+    fn shrink_below_half() {
+        with_local_heap(|owner, heap| {
+            let ptr = alloc_filled(heap, 4096, 0x44);
+            // SAFETY: Allocated from this heap
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(100, 16), false) };
+            // SAFETY: First 100 bytes are preserved
+            unsafe { assert_filled(new_ptr, 100, 0x44) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Shrinking a block that already satisfies a large alignment
+    /// (the fallback reuses the block).
+    #[test]
+    fn shrink_with_sufficient_alignment() {
+        with_local_heap(|owner, heap| {
+            let ptr = heap.malloc_aligned(layout(1000, 256)).unwrap().cast::<u8>();
+            // SAFETY: Just allocated 1000 bytes
+            unsafe { ptr.as_ptr().write_bytes(0x55, 1000) };
+            // SAFETY: Allocated from this heap
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(900, 256), false) };
+            // SAFETY: First 900 bytes are preserved
+            unsafe { assert_filled(new_ptr, 900, 0x55) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Increasing the alignment without changing the size must move a misaligned block.
+    #[test]
+    fn increase_alignment_moves_block() {
+        const ALIGN: usize = 4096;
+        with_local_heap(|owner, heap| {
+            let ptr = alloc_misaligned(ALIGN, || alloc_filled(heap, 64, 0x66));
+            // SAFETY: Allocated from this heap
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(64, ALIGN), false) };
+            assert_ne!(new_ptr, ptr, "misaligned block reused");
+            // SAFETY: First 64 bytes are preserved
+            unsafe { assert_filled(new_ptr, 64, 0x66) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Growing a zeroed block preserves its contents and zeroes the new bytes.
+    #[test]
+    fn rezalloc_grow_zeroes_new_bytes() {
+        const LEN: usize = 8192;
+        with_local_heap(|owner, heap| {
+            let ptr = zalloc_filled(heap, 100, 100, 0x77);
+            // SAFETY: Allocated from this heap with zero-initialization
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(LEN, 16), true) };
+            assert_ne!(new_ptr, ptr, "grew in place past the usable size");
+            // SAFETY: Allocated with LEN bytes
+            unsafe { assert_filled(new_ptr, 100, 0x77) };
+            // SAFETY: Allocated with LEN bytes
+            unsafe { assert_filled_at(new_ptr, 100, LEN - 100, 0) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Growing a zeroed block within its usable size keeps the tail zeroed.
+    #[test]
+    fn rezalloc_grow_within_usable_size() {
+        with_local_heap(|owner, heap| {
+            let ptr = zalloc_filled(heap, 100, 100, 0x88);
+            let usable = usable_size(ptr);
+            // SAFETY: Allocated from this heap with zero-initialization
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(usable, 16), true) };
+            // SAFETY: Allocated with `usable` bytes
+            unsafe { assert_filled(new_ptr, 100, 0x88) };
+            // SAFETY: Allocated with `usable` bytes
+            unsafe { assert_filled_at(new_ptr, 100, usable - 100, 0) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Shrinking a zeroed block below half preserves its contents and leaves the rest zeroed.
+    #[test]
+    fn rezalloc_shrink_below_half() {
+        with_local_heap(|owner, heap| {
+            let ptr = zalloc_filled(heap, 4096, 64, 0x99);
+            // SAFETY: Allocated from this heap with zero-initialization
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(100, 16), true) };
+            // SAFETY: Allocated with 100 bytes
+            unsafe { assert_filled(new_ptr, 64, 0x99) };
+            // SAFETY: Allocated with 100 bytes
+            unsafe { assert_filled_at(new_ptr, 64, 100 - 64, 0) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+
+    /// Increasing the alignment of a zeroed block keeps it zeroed.
+    #[test]
+    fn rezalloc_increase_alignment() {
+        const ALIGN: usize = 4096;
+        with_local_heap(|owner, heap| {
+            let ptr = alloc_misaligned(ALIGN, || zalloc_filled(heap, 64, 32, 0xAA));
+            // SAFETY: Allocated from this heap with zero-initialization
+            let new_ptr = unsafe { realloc(heap, ptr.as_ptr(), layout(64, ALIGN), true) };
+            assert_ne!(new_ptr, ptr, "misaligned block reused");
+            // SAFETY: Allocated with 64 bytes
+            unsafe { assert_filled(new_ptr, 32, 0xAA) };
+            // SAFETY: Allocated with 64 bytes
+            unsafe { assert_filled_at(new_ptr, 32, 32, 0) };
+            assert_old_freed(owner, ptr, new_ptr);
+            free(new_ptr);
+        });
+    }
+}
