@@ -2,17 +2,16 @@ use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+use std::path::Path;
 
 use anyhow::{Context, anyhow, bail};
 use itertools::Itertools;
 
-use crate::VendoredSource;
+pub const VERSION_FILE_NAME: &str = "mimalloc-config-version.cmake";
 
-const CMAKE_VERSION_FILE: &str = "cmake/mimalloc-config-version.cmake";
-
-pub(crate) fn detect_version(source: &VendoredSource) -> anyhow::Result<String> {
-    let cmake_version_file = source.source_root.join(CMAKE_VERSION_FILE);
-    let file = BufReader::new(File::open(&cmake_version_file)?);
+/// Read the mimalloc version components from `mimalloc-config-version.cmake`.
+pub fn detect_version(path: &Path) -> anyhow::Result<String> {
+    let file = BufReader::new(File::open(path).with_context(|| format!("Failed to open {}", path.display()))?);
     let mut by_part = BTreeMap::new();
     for line in file.lines() {
         let line = line?;

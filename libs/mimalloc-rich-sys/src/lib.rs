@@ -27,12 +27,10 @@
 //! from a build script.
 //! You can use the latter in a build script to support multiple versions of mimalloc.
 //!
-//! Note that when linking against a system library,
-//! the runtime version (given by [`mi_version`]) may differ from the compile-time versiion.
-//!
-//! Note that when dealing with system libraries, the patch version of
-//! `DEP_MIMALLOC_MIMALLOC_VERSION` may be fabricated.
-//! It would require a good deal of work to fix this.
+//! For a system library, the build script reads the version from `mimalloc.h`
+//! and checks that it matches the version in `mimalloc-config-version.cmake` and every
+//! version component reported by pkg-config.
+//! The runtime version (given by [`mi_version`]) may differ from the header version.
 //!
 //! [mimalloc]: https://github.com/microsoft/mimalloc
 //! [bindgen]: https://docs.rs/bindgen

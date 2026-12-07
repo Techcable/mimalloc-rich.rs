@@ -12,10 +12,15 @@ use anyhow::{Context, anyhow, bail, ensure};
 use mimalloc_rich_src_build::build::BuiltLibrary;
 use mimalloc_rich_src_build::context::CompilationContext;
 use mimalloc_rich_src_build::options::{DebugCondition, Options, OptionsBuilder};
+use mimalloc_rich_src_build::version::cmake;
 
 pub fn main() -> anyhow::Result<()> {
     // we explicitly declare our dependencies
     println!("cargo::rerun-if-changed=build.rs");
+    println!(
+        "cargo::rerun-if-env-changed={}",
+        mimalloc_rich_src_build::version::SKIP_VERIFY_ENV_VAR
+    );
     // set whenever vendored sources are built, even when only as a fallback
     println!("cargo::rustc-check-cfg=cfg(mimalloc_vendored)");
 
@@ -179,27 +184,147 @@ impl SystemLibrary {
         }
         let main_include_dir =
             main_include_dir.ok_or_else(|| anyhow!("Failed to detect primary mimalloc include dir"))?;
-        fn fixup_version(ver: &str) -> String {
-            let dots = ver.chars().filter(|&x| x == '.').count();
-            if dots == 1 {
-                // append trailing zero to get more specific (but fake version)
-                // TODO: We could instead glean this information from the header file
-                format!("{ver}.0")
-            } else {
-                ver.to_owned()
-            }
+        let main_header_file = main_include_dir.join("mimalloc.h");
+        println!("cargo::rerun-if-changed={}", main_header_file.display());
+        let version = mimalloc_rich_src_build::version::header::detect_version(&main_header_file)?;
+        if !mimalloc_rich_src_build::version::should_skip_verify() {
+            verify_system_version(&lib, &main_include_dir, &version)?;
         }
         Ok(SystemLibrary {
-            version: fixup_version(&lib.version)
-                .parse()
-                .with_context(|| format!("Failed to parse mimalloc version {:?}", lib.version))?,
+            version,
             main_library_name: main_library_name.ok_or_else(|| anyhow!("Could not determine mimalloc library name"))?,
-            main_header_file: main_include_dir.join("mimalloc.h"),
+            main_header_file,
             main_include_dir,
             pkg_config: lib,
             secondary_libraries,
         })
     }
+}
+
+/// Check the header version against pkg-config and the installed `mimalloc-config-version.cmake`.
+fn verify_system_version(
+    lib: &pkg_config::Library,
+    main_include_dir: &Path,
+    version: &semver::Version,
+) -> anyhow::Result<()> {
+    let main_header_file = main_include_dir.join("mimalloc.h");
+    // pkg-config can omit the patch. Compare whole dot-separated components.
+    ensure!(
+        format!("{version}.").starts_with(&format!("{}.", lib.version)),
+        "pkg-config reports mimalloc {}, but {} reports {version}",
+        lib.version,
+        main_header_file.display(),
+    );
+    let libdirs = system_libdirs(lib, main_include_dir);
+    let Some((cmake_file, cmake_version)) = detect_system_cmake_version(&libdirs, main_include_dir, version)? else {
+        // Not every install ships a CMake package (for example meson or vcpkg builds).
+        println!(
+            "cargo::warning=Could not find {} for {} in {libdirs:?}, so its version was not checked",
+            cmake::VERSION_FILE_NAME,
+            main_header_file.display(),
+        );
+        return Ok(());
+    };
+    // The CMake package omits mi_version_patch in mimalloc v1.6.0 through v1.7.3 and v2.0.0 through v2.0.3.
+    // Rejecting those installs is intentional: only the full patch version is compared.
+    ensure!(
+        version.to_string() == cmake_version,
+        "Mismatched mimalloc versions: {} reports {version}, but {} reports {cmake_version}",
+        main_header_file.display(),
+        cmake_file.display()
+    );
+    Ok(())
+}
+
+/// The library directories whose `cmake/` subdirectory may hold the installed package.
+///
+/// pkg-config omits `-L` flags for default system library directories,
+/// so `link_paths` is often empty for installs under `/usr`.
+fn system_libdirs(lib: &pkg_config::Library, include_dir: &Path) -> Vec<PathBuf> {
+    let mut libdirs = lib.link_paths.clone();
+    if let Ok(libdir) = pkg_config::get_variable("mimalloc", "libdir") {
+        libdirs.push(PathBuf::from(libdir));
+    }
+    // Headers can be installed in include/mimalloc-M.m.
+    let include_root = include_dir
+        .ancestors()
+        .find(|dir| dir.ends_with("include"))
+        .unwrap_or(include_dir);
+    if let Some(prefix) = include_root.parent() {
+        libdirs.push(prefix.join("lib"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    libdirs.retain(|dir| seen.insert(dir.clone()));
+    libdirs
+}
+
+/// Find the installed `mimalloc-config-version.cmake` and read its version.
+///
+/// Returns `None` when no package is installed at all.
+/// A package for another major or minor version is still an error.
+fn detect_system_cmake_version(
+    libdirs: &[PathBuf],
+    include_dir: &Path,
+    version: &semver::Version,
+) -> anyhow::Result<Option<(PathBuf, String)>> {
+    let versioned_dir = format!("mimalloc-{}.{}", version.major, version.minor);
+    let cmake_dirs = libdirs
+        .iter()
+        .map(|libdir| {
+            // Static-only installs can put the library itself in lib/mimalloc-M.m.
+            let versioned_libdir = libdir.ends_with(&versioned_dir);
+            let cmake_dir = if versioned_libdir {
+                libdir.parent().unwrap()
+            } else {
+                libdir
+            }
+            .join("cmake");
+            (cmake_dir, versioned_libdir)
+        })
+        .collect::<Vec<_>>();
+    let cmake_file = cmake_dirs
+        .iter()
+        .flat_map(|(cmake_dir, versioned_libdir)| {
+            let packages = if include_dir.ends_with(&versioned_dir) || *versioned_libdir {
+                [versioned_dir.as_str(), "mimalloc"]
+            } else {
+                ["mimalloc", versioned_dir.as_str()]
+            };
+            packages.map(|package| cmake_dir.join(package).join(cmake::VERSION_FILE_NAME))
+        })
+        .find(|path| path.is_file());
+    let Some(cmake_file) = cmake_file else {
+        let header = include_dir.join("mimalloc.h");
+        // A package for another major/minor version sits in a differently named directory.
+        let mismatched = cmake_dirs
+            .iter()
+            .filter_map(|(cmake_dir, _)| std::fs::read_dir(cmake_dir).ok())
+            .flatten()
+            .filter_map(|entry| {
+                let entry = entry.ok()?;
+                let name = entry.file_name();
+                let name = name.to_str()?;
+                if !name.starts_with("mimalloc-") || name == versioned_dir {
+                    return None;
+                }
+                let path = entry.path().join(cmake::VERSION_FILE_NAME);
+                let found_version = cmake::detect_version(&path).ok()?;
+                Some(format!("{} ({found_version})", path.display()))
+            })
+            .collect::<Vec<_>>();
+        if mismatched.is_empty() {
+            return Ok(None);
+        }
+        bail!(
+            "Mismatched mimalloc versions: {} reports {version}, but the installed CMake packages are for other versions: {}",
+            header.display(),
+            mismatched.join(", ")
+        );
+    };
+    println!("cargo::rerun-if-changed={}", cmake_file.display());
+    let cmake_version = cmake::detect_version(&cmake_file)
+        .with_context(|| format!("Failed to read version from {}", cmake_file.display()))?;
+    Ok(Some((cmake_file, cmake_version)))
 }
 
 enum MimallocLibrary {

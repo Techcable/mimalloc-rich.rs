@@ -23,6 +23,8 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
   - Null check is present to guard against unexpected thread death.
     As of v3.7.0, this is [documented not to happen][heap_theap-non-null],
     but if it does the caller location would be much more helpful than the helper method location.
+- When building against system mimalloc, do version detection from `mimalloc.h` rather than `pkg-config` (spzkvyqn)
+  - Gives more accurate results including the patch version.
 
 [heap_theap-non-null]: https://github.com/microsoft/mimalloc/blob/v3.7.0/doc/mimalloc-doc.h#L1787-L1789
 

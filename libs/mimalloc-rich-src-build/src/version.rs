@@ -1,15 +1,25 @@
-//! Scrapes the version from the cmake file.
+//! Detects and verifies mimalloc versions.
 
 use anyhow::{Context, ensure};
 
 use crate::VendoredSource;
 
 pub mod cmake;
+pub mod header;
 pub mod krate;
 
+/// The environment variable that disables version cross-checks when set to a non-empty value.
+pub const SKIP_VERIFY_ENV_VAR: &str = "MIMALLOC_RICH_SKIP_VERSION_VERIFY";
+
+/// Whether to skip version cross-checks, for both vendored and system builds.
+///
+/// This allows opting out in case these version checks somehow fail in the future.
+pub fn should_skip_verify() -> bool {
+    std::env::var_os(SKIP_VERIFY_ENV_VAR).is_some_and(|x| !x.is_empty())
+}
+
 pub fn verify_version(vendored_source: &VendoredSource) -> anyhow::Result<()> {
-    // allow opt-out in case these version checks somehow fail in the future
-    if std::env::var_os("MIMALLOC_RICH_SKIP_VERSION_VERIFY").is_some_and(|x| !x.is_empty()) {
+    if should_skip_verify() {
         return Ok(());
     }
     // verify crate version matches library version
@@ -24,7 +34,8 @@ pub fn verify_version(vendored_source: &VendoredSource) -> anyhow::Result<()> {
         );
     }
     // verify cmake version matches
-    let cmake_version = cmake::detect_version(vendored_source).context("Failed to read version from cmake")?;
+    let cmake_file = vendored_source.source_root.join("cmake").join(cmake::VERSION_FILE_NAME);
+    let cmake_version = cmake::detect_version(&cmake_file).context("Failed to read version from cmake")?;
     ensure!(
         cmake_version == vendored_source.expected_version,
         "Version detected from cmake ({cmake_version}) doesn't match expected version {expected_version}",
