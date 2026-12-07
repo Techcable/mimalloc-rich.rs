@@ -51,6 +51,9 @@ pub unsafe trait MiHeap: Debug + Sized + common::Sealed {
     ///
     /// In particular, calling [`MiOwnedHeap::delete`] or [`MiOwnedHeap::destroy`]
     /// could trigger a double-free when the type is dropped.
+    ///
+    /// If this is a thread-local heap, use of the resulting pointer must be
+    /// confined to the heap's original thread.
     fn as_ptr(&self) -> Self::Ptr;
 
     /// Allocate a block of memory with the specified layout in this heap.
@@ -65,8 +68,8 @@ pub unsafe trait MiHeap: Debug + Sized + common::Sealed {
     /// Always safe to call.
     /// The allocated memory can be freed from any thread using [`crate::mi_free`].
     ///
-    /// If this is a thread-local heap, this must only be invoked from the heap's original thread,
-    /// but this is guaranteed by `!Send`.
+    /// If this is a thread-local heap, this must only be invoked from the heap's original thread.
+    /// This is guaranteed by `!Send` and `!Sync` bounds.
     fn malloc_aligned(&self, layout: Layout) -> Result<NonNull<c_void>, OutOfMemoryError>;
 
     /// Allocate a zero-initialized block of memory with the specified layout in this heap.
@@ -77,8 +80,8 @@ pub unsafe trait MiHeap: Debug + Sized + common::Sealed {
     /// Always safe to call.
     /// The allocated memory can be freed from any thread using [`crate::mi_free`].
     ///
-    /// If this is a thread-local heap, this must only be invoked from the heap's original thread,
-    /// but this is guaranteed by `!Send`.
+    /// If this is a thread-local heap, this must only be invoked from the heap's original thread.
+    /// This is guaranteed by `!Send` and `!Sync` bounds.
     fn zalloc_aligned(&self, layout: Layout) -> Result<NonNull<c_void>, OutOfMemoryError>;
 
     /// Re-allocate a block of memory with the specified layout in this heap.
@@ -88,8 +91,8 @@ pub unsafe trait MiHeap: Debug + Sized + common::Sealed {
     /// # Safety
     /// The original memory must be allocated from this heap.
     ///
-    /// Must only be invoked from the heap's original thread,
-    /// but this is guaranteed by `!Send`.
+    /// If this is a thread-local heap, this must only be invoked from the heap's original thread.
+    /// This is guaranteed by `!Send` and `!Sync` bounds.
     unsafe fn realloc_aligned(&self, ptr: *mut c_void, layout: Layout) -> Result<NonNull<c_void>, OutOfMemoryError>;
 
     /// Re-allocate a zero-initialized block of memory with the specified layout in this heap.
@@ -101,8 +104,8 @@ pub unsafe trait MiHeap: Debug + Sized + common::Sealed {
     /// Requires that the memory originally have been zero-initialized,
     /// just like with [`crate::mi_rezalloc_aligned`].
     ///
-    /// Must come from the heap's original thread,
-    /// but this is guaranteed by `!Send`.
+    /// If this is a thread-local heap, this must only be invoked from the heap's original thread.
+    /// This is guaranteed by `!Send` and `!Sync` bounds.
     unsafe fn rezalloc_aligned(&self, ptr: *mut c_void, layout: Layout) -> Result<NonNull<c_void>, OutOfMemoryError>;
 
     /// Free memory allocated in this heap.

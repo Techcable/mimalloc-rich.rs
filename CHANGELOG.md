@@ -12,6 +12,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Changes
+- Better describe safety issues with thread-local heaps in documentation of `MiHeap` (xozlmkyw)
+
 ### Fixed
 - Do proper semver check for `cfg(mimalloc_has_pr1477)` (ptuvnzsx)
 
