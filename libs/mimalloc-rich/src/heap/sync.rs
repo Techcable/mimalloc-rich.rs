@@ -46,6 +46,23 @@ impl MiSyncHeap {
         }
     }
 
+    /// Using a borrowed pointer to the heap, execute the specified closure.
+    ///
+    /// # Safety
+    /// The pointer must represent a valid heap,
+    /// valid for the duration of the closure.
+    #[inline]
+    #[cfg(feature = "force-mimalloc-v3")]
+    #[cfg_attr(feature = "nightly-doc", doc(cfg(feature = "force-mimalloc-v3")))]
+    pub unsafe fn with_borrowed_ptr<R>(heap: *mut mi_heap_t, func: impl FnOnce(&MiSyncHeap) -> R) -> R {
+        use core::mem::ManuallyDrop;
+        // SAFETY: The caller guarantees the validity of the pointer.
+        // The ManuallyDrop ensures that the destructor is not executed,
+        // and the callback only receives a & reference so cannot do anything bad
+        let heap = unsafe { ManuallyDrop::new(Self::from_owned_ptr(heap)) };
+        func(&heap)
+    }
+
     /// Get the [`MiLocalHeap`] for the current thread.
     #[inline]
     #[track_caller]

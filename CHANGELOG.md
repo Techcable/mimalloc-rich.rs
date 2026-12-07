@@ -12,6 +12,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Added
+- Expose `MiSyncHeap::with_borrowed_ptr` on mimalloc v3 (lmzlxswr)
+
 ### Changes
 - Add `#[track_caller]` to null-check in `MiSyncHeap::local_heap` (zzullxvn)
   - Null check is present to guard against unexpected thread death.
