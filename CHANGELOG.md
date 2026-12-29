@@ -12,6 +12,10 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Documented
+- Recommend using the official crate in most cases (qxwvyton)
+  - There are still some valid use cases for this crate, as documented in the note
+
 ### Changes
 - Bump vendored sources to v3.7.3, v2.5.6, v1.15.6 (lskmsxws)
 

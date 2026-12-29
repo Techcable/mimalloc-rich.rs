@@ -1,5 +1,19 @@
 //! High-level bindings to the [mimalloc] allocator.
 //!
+//! **NOTE**: In most cases, you should use the [official bindings] in the `mimalloc` crate.
+//! That crate used to be maintained in the by [@octavonce] in the [purpleprotocol/mimalloc_rust] repo,
+//! but as of mimalloc v3.7.3, the crate is now maintained and directly by the upstream mimalloc project.
+//! This obliviates most of the previous advantages of `mimalloc-rich`,
+//! as the official `mimalloc` crate is now fully up to date and already has a "rich" API.
+//! This means the main advantages of `mimalloc-rich` bindings to mimalloc v1/v2
+//! and the option to use dynamic linking.
+//! In most cases, you should be using mimalloc v3 and static linking anyways,
+//! so make extra sure you have a good use case before using these bindings.
+//!
+//! [official bindings]: https://github.com/microsoft/mimalloc/tree/v3.7.2/contrib/rust
+//! [@octavonce]: https://github.com/octavonce
+//! [purpleprotocol/mimalloc_rust]: https://github.com/purpleprotocol/mimalloc_rust
+//!
 //! This crate supports mimalloc v1, v2, and v3.
 //! In most cases, you should be using mimalloc v3 (the default).
 //!
@@ -8,7 +22,7 @@
 //!
 //! ## Advanced Features
 //! This crate offers a number of low-level features that are important for certain use cases.
-//! These APIs are what makes this crate "rich."
+//! These APIs are what makes this crate "rich" (though the `mimalloc` crate now offers many of these APIs as well).
 //!
 //! Almost all of this functionality is version specific, requiring a specific `force-mimalloc-v*` feature to be enabled.
 //! Libraries built against this crate should prefer to use `force-mimalloc-v3` in almost all cases.
