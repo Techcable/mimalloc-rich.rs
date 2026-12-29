@@ -12,6 +12,9 @@ Most changes include the relevant [jj](https://jj-vcs.dev) change ids in parens.
 
 ## Unreleased
 
+### Changes
+- Bump vendored sources to v3.7.3, v2.5.6, v1.15.6 (lskmsxws)
+
 ## v0.1.4 - 2026-12-07
 Expose `MiLocalHeap::with_owning_heap` binding to `mi_theap_get_heap`
 
